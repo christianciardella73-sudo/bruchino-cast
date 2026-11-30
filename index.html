@@ -532,12 +532,94 @@ function frame(now) {
       const tw = g.measureText(MSG.text).width, bw = Math.min(W * .9, tw + H * .08), bh = H * .09, bx = (W - bw) / 2, by = H * .06 - (1 - Math.min(1, a / .3)) * H * .03;
       const p = new Path2D(); p.roundRect(bx, by, bw, bh, bh / 2); g.fillStyle = "#FFF8E1"; g.shadowColor = "rgba(0,0,0,.3)"; g.shadowBlur = 16; g.fill(p); g.shadowBlur = 0;
       g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(MSG.text, W / 2, by + bh / 2, W * .86); g.restore(); } }
+    if (FLIGHT) flightDraw(t);
     if (BIRTH) { const age = t - BIRTH.t; if (age > 11) BIRTH = null; else { g.save(); g.globalAlpha = Math.min(1, age / .6, (11 - age) / .8); birth(BIRTH.b, age, t); g.restore(); } }
     if (STAT.frames % 60 === 1) { // what the canvas really holds (sample near the top-left)
       STAT.cv = cv.width + "x" + cv.height + " css " + cv.clientWidth + "x" + cv.clientHeight;
       { const d = g.getImageData(20, 20, 1, 1).data; STAT.px = d[0] + "," + d[1] + "," + d[2]; } // the Shield shows the canvas only with this read-back (found by testing); elsewhere it just slows the TV down
     }
   } catch (e) { showErr(e); }
+}
+
+
+// ---------- Butterfly flight (game): the phone is the steering wheel (tilt), the course scrolls down the whole TV ----------
+// Same for everyone, not too easy: the course comes from the day (everyone flies the same one today), it gets denser
+// towards the end, and a hit never ends the flight: the butterfly slows down and shakes. At the end the leaf (or the finish).
+let FLIGHT = null, CCTX = null;
+function toPhone(m) { try { CCTX && CCTX.getSenders().forEach(s => CCTX.sendCustomMessage(NS, s.id, m)); } catch (e) {} }
+function flightStart(m, now) {
+  const r = rng(m.seed || 1), obs = [], L = 40; let d = 2.2, k = 0;
+  while (d < L - 2) { const p = d / L, kind = r(); k++;
+    if (kind < .34) { const left = r() < .5; obs.push({ t: "branch", d, left, w: .30 + r() * .22 + p * .08 }); }
+    else if (kind < .58) obs.push({ t: "web", d, x: .2 + r() * .6, r: .07 + r() * .03 });
+    else if (kind < .8) { const gx = .25 + r() * .5, gap = .30 - p * .07; obs.push({ t: "thorns", d, gx, gap }); }
+    else obs.push({ t: "drop", d, x: .2 + r() * .6, sw: .12 + r() * .12, ph: r() * 6 });
+    if (r() < .7) obs.push({ t: "nectar", d: d + .28, x: .15 + r() * .7 });
+    d += .72 - p * .32 + r() * .18; }
+  FLIGHT = { b: m.b, leaf: !!m.leaf, obs, L, dist: 0, x: .5, tx: .5, slow: 0, shake: 0, hits: 0, nectar: 0, t0: now, last: now, end: 0, sent: false };
+  play("chime", .8);
+}
+function flightHit(o, kind) { if (o.hit) return; o.hit = true;
+  if (kind === "nectar") { FLIGHT.nectar++; play("toc", .6); return; }
+  FLIGHT.hits++; FLIGHT.slow = 1.1; FLIGHT.shake = .5; play("boing", .7); toPhone({ type: "hit" }); }
+function flightDraw(t) {
+  const F = FLIGHT, dt = Math.min(.05, Math.max(0, t - F.last)); F.last = t;
+  const speed = .54 * H; // pixels per second
+  if (!F.end) { F.dist += dt * (F.slow > 0 ? .35 : 1) * .54; F.slow -= dt; F.shake -= dt; if (F.dist >= F.L) { F.end = t; } }
+  F.x += (F.tx - F.x) * Math.min(1, dt * 9);
+  // sky and meadow scrolling down
+  const sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, "#8FD3FF"); sg.addColorStop(1, "#D8F5C6"); g.fillStyle = sg; g.fillRect(0, 0, W, H);
+  const off = (F.dist * H) % (H * .25);
+  for (let i = -1; i < 6; i++) { const y = i * H * .25 + off; g.fillStyle = i % 2 ? "rgba(120,200,90,.18)" : "rgba(255,255,255,.12)"; g.fillRect(0, y, W, H * .125); }
+  const by = H * .8, bx = W * (.08 + F.x * .84), br = H * .05;
+  const sy = d => by - (d - F.dist) * H; // course distance → screen y
+  for (const o of F.obs) { const y = sy(o.d); if (y < -H * .2 || y > H * 1.2) continue;
+    g.save();
+    if (o.t === "branch") { const w = o.w * W, x0 = o.left ? 0 : W - w, th = H * .045;
+      g.fillStyle = "#7A5230"; g.beginPath(); g.roundRect(x0, y - th / 2, w, th, th / 2); g.fill();
+      g.fillStyle = "#4CAF50"; for (let k = 0; k < 4; k++) { const lx = x0 + w * (.2 + .2 * k); g.beginPath(); g.ellipse(lx, y - th * .9, th * .9, th * .45, -.5, 0, TAU); g.fill(); }
+      if (Math.abs(y - by) < th / 2 + br * .8 && (o.left ? bx - br * .7 < w : bx + br * .7 > x0)) flightHit(o); }
+    else if (o.t === "web") { const cx = o.x * W, rr = o.r * W; g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 2;
+      for (let k = 0; k < 8; k++) { const a = k * TAU / 8; g.beginPath(); g.moveTo(cx, y); g.lineTo(cx + Math.cos(a) * rr, y + Math.sin(a) * rr); g.stroke(); }
+      for (let q = 1; q <= 3; q++) { g.beginPath(); g.arc(cx, y, rr * q / 3, 0, TAU); g.stroke(); }
+      g.fillStyle = "#333"; g.beginPath(); g.arc(cx, y + rr * .2, rr * .12, 0, TAU); g.fill();
+      if (Math.hypot(bx - cx, by - y) < rr + br * .6) flightHit(o); }
+    else if (o.t === "thorns") { const gl = (o.gx - o.gap / 2) * W, gr = (o.gx + o.gap / 2) * W, th = H * .05;
+      g.fillStyle = "#5D7A2E"; g.fillRect(0, y - th / 3, gl, th * .66); g.fillRect(gr, y - th / 3, W - gr, th * .66);
+      g.fillStyle = "#3E5520"; for (let x = 10; x < W; x += th * .8) if (x < gl || x > gr) { g.beginPath(); g.moveTo(x, y - th); g.lineTo(x + th * .25, y); g.lineTo(x - th * .25, y); g.fill(); }
+      if (Math.abs(y - by) < th / 2 + br * .7 && (bx - br * .6 < gl || bx + br * .6 > gr)) flightHit(o); }
+    else if (o.t === "drop") { const cx = (o.x + Math.sin(t * 1.6 + o.ph) * o.sw) * W, rr = H * .04;
+      g.fillStyle = "rgba(80,150,255,.85)"; g.beginPath(); g.moveTo(cx, y - rr * 1.8); g.quadraticCurveTo(cx + rr, y, cx, y + rr); g.quadraticCurveTo(cx - rr, y, cx, y - rr * 1.8); g.fill();
+      if (Math.hypot(bx - cx, by - y) < rr + br * .6) flightHit(o); }
+    else if (o.t === "nectar" && !o.hit) { const cx = o.x * W, rr = H * .022; g.fillStyle = "#FFC93C"; g.shadowColor = "#FFE082"; g.shadowBlur = 14;
+      g.beginPath(); g.arc(cx, y, rr, 0, TAU); g.fill(); g.shadowBlur = 0;
+      if (Math.hypot(bx - cx, by - y) < rr + br) flightHit(o, "nectar"); }
+    g.restore(); }
+  // the goal: the leaf (or the finish line when today's leaf is already won)
+  const gy = sy(F.L);
+  if (gy > -H * .3) { g.save(); const pulse = 1 + .06 * Math.sin(t * 5);
+    if (F.leaf) { g.translate(W / 2, gy); g.scale(pulse, pulse); g.fillStyle = "#43A047"; g.shadowColor = "#B9F6CA"; g.shadowBlur = 30;
+      g.beginPath(); g.moveTo(0, -H * .12); g.quadraticCurveTo(H * .11, -H * .02, 0, H * .1); g.quadraticCurveTo(-H * .11, -H * .02, 0, -H * .12); g.fill();
+      g.shadowBlur = 0; g.strokeStyle = "#1B5E20"; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -H * .1); g.lineTo(0, H * .1); g.stroke(); }
+    else { for (let x = 0; x < W; x += H * .05) for (let q = 0; q < 2; q++) { g.fillStyle = ((x / (H * .05) + q) % 2) < 1 ? "#222" : "#fff"; g.fillRect(x, gy + q * H * .025, H * .05, H * .025); } }
+    g.restore(); }
+  // the butterfly (shakes after a hit)
+  const shx = F.shake > 0 ? Math.sin(t * 60) * H * .015 : 0;
+  butterfly(F.b, .45 + .55 * Math.abs(Math.cos(t * 7)), bx + shx, by, H * .11, t);
+  // progress and nectar
+  g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(W - H * .05, H * .1, H * .02, H * .8);
+  g.fillStyle = "#43A047"; const pr = Math.min(1, F.dist / F.L); g.fillRect(W - H * .05, H * .1 + H * .8 * (1 - pr), H * .02, H * .8 * pr);
+  g.font = `700 ${Math.round(H * .05)}px "Google Sans", Roboto, sans-serif`; g.textAlign = "left"; g.textBaseline = "top"; g.fillStyle = INK;
+  g.fillText("🍯 " + F.nectar + "   💥 " + F.hits, W * .04, H * .05);
+  const age = t - F.t0; if (age < 3) { g.textAlign = "center"; g.font = `800 ${Math.round(H * .12)}px "Google Sans", Roboto, sans-serif`; g.fillText(String(3 - Math.floor(age)), W / 2, H * .35); if (age < 3) F.dist = 0; }
+  if (F.end) { const a = t - F.end;
+    if (!F.sent) { F.sent = true; play("chime", 1); setTimeout(() => play("heart", .8), 300); toPhone({ type: "flight_end", nectar: F.nectar, hits: F.hits }); }
+    g.save(); g.globalAlpha = Math.min(1, a / .5); g.fillStyle = "rgba(255,248,225,.92)"; g.beginPath(); g.roundRect(W * .2, H * .25, W * .6, H * .4, H * .05); g.fill();
+    g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `800 ${Math.round(H * .08)}px "Google Sans", Roboto, sans-serif`;
+    g.fillText(F.leaf ? "🍃 🎉" : "🏁 🎉", W / 2, H * .36); g.font = `700 ${Math.round(H * .05)}px "Google Sans", Roboto, sans-serif`;
+    g.fillText("🍯 " + F.nectar + "   💥 " + F.hits, W / 2, H * .52); g.restore();
+    for (let i = 0; i < 50; i++) { const p = ((a * .4 + i / 50) % 1); g.fillStyle = ["#FF6F91", "#FFC93C", "#6BCB77", "#4D96FF"][i % 4]; g.fillRect((i * 97 % 100) / 100 * W, -20 + p * H * 1.1, 10, 14); }
+    if (a > 8) FLIGHT = null; }
 }
 
 // ---------- relive a birth (sent from the album) ----------
@@ -745,7 +827,7 @@ requestAnimationFrame(frame);
 
 // ---------- Cast (the framework is loaded with defer: start once it is there) ----------
 window.addEventListener("DOMContentLoaded", function startCast() { try {
-  const ctx = cast.framework.CastReceiverContext.getInstance();
+  const ctx = cast.framework.CastReceiverContext.getInstance(); CCTX = ctx;
   ctx.addCustomMessageListener(NS, e => {
     try {
       STAT.data++; const m = typeof e.data === "string" ? JSON.parse(e.data) : e.data, now = (performance.now() - T0) / 1000;
@@ -754,6 +836,9 @@ window.addEventListener("DOMContentLoaded", function startCast() { try {
         if (!m.id) { if (ROOM) ROOMCLOSE = { id: ROOM.id, st: ROOM.st, t: now }; ROOM = null; }
         else { loadRoom(m.id); ROOM = { id: m.id, st: m.st || {}, open: ROOM && ROOM.id === m.id ? ROOM.open : now };
           const R = ROOMS[m.id]; if (m.tap && R && R.hot) { const h = R.hot.find(x => x.id === m.tap); if (h && h.sfx) play(h.sfx, .8); } } }
+      else if (m.type === "flight") flightStart(m, now);
+      else if (m.type === "steer") { if (FLIGHT) FLIGHT.tx = Math.max(0, Math.min(1, .5 + (+m.x || 0) * .5)); }
+      else if (m.type === "flight_stop") FLIGHT = null;
       else if (m.type === "msg") { MSG = { text: m.text, t: now }; play("chime", .8); }
       else if (m.type === "leaves") LEAVES = m.spots || [];
       else if (m.type === "friend") { FRIEND[m.id] = m.t0; play(m.id === "ladybug" ? "chime" : "heart", .7); }

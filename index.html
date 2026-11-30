@@ -596,9 +596,9 @@ function flightDraw(t) {
   if (go && !F.end) { const v = flSpeed(F); F.dist += v * dt; F.slow -= dt; F.shake -= dt; if (F.dist >= F.L) F.end = t; }
   const target = (F.tx - .5) * 7.4; F.px += (target - F.px) * Math.min(1, dt * 8); F.bank += ((target - F.px) * .35 - F.bank) * Math.min(1, dt * 6);
   // height: the phone tilted forward = down, back = up (like a plane's stick); the camera rides just behind and above
-  const ta = Math.max(.08, Math.min(1.5, .6 + F.ty * .9)), a0 = F.alt; F.alt += (ta - F.alt) * Math.min(1, dt * 5); F.vy = (F.alt - a0) / Math.max(dt, .001);
+  const ta = Math.max(.08, Math.min(1.8, .6 + F.ty * 1.2)), a0 = F.alt; F.alt += (ta - F.alt) * Math.min(1, dt * 5); F.vy = (F.alt - a0) / Math.max(dt, .001);
   // the camera follows the butterfly only in part, so on screen it really moves: up to the top half, down to the meadow, to the sides
-  const ch = .74 + (F.alt - .6) * .55, cx = F.px * .7, hy = H * .40; // camera height and side; horizon (as in the Canva backgrounds)
+  const ch = .74 + (F.alt - .6) * .4, cx = F.px * .7, hy = H * .40; // camera height and side; horizon (as in the Canva backgrounds)
   const proj = (x, y, z) => { const k = 1 / Math.max(.25, z); return { x: W / 2 + (x - cx) * W * .4 * k, y: hy + (ch - y) * H * 1.1 * k, k }; };
   const quake = ca >= 0 ? (1 - ca / 1.5) * H * .025 : 0; // the world shakes with the crash
   g.save(); g.translate(W / 2 + Math.sin(t * 53) * quake, H * .7 + Math.cos(t * 47) * quake); g.rotate(-F.bank * .12); g.translate(-W / 2, -H * .7); // the whole world banks in the turns
@@ -632,7 +632,7 @@ function flightDraw(t) {
   const zA = F.L - F.dist; if (zA > .35 && zA < FL_FAR) { const p = proj(0, 0, zA), im = SPR.fl_arch; if (im) { const h = H * 1.1 * 1.5 * p.k, w = h * im.width / im.height; g.drawImage(im, p.x - w / 2, p.y - h, w, h); } }
   g.restore();
   // the butterfly, from behind, low in the middle: leans into the turns, shakes after a hit
-  const me = proj(F.px, F.alt, FL_BZ), bx = Math.max(W * .1, Math.min(W * .9, me.x + F.bank * W * .03)), by = Math.max(H * .16, Math.min(H * .86, me.y)) + Math.sin(t * 2.4) * H * .025, flap = Math.sin(t * 9);
+  const me = proj(F.px, F.alt, FL_BZ), bx = Math.max(W * .1, Math.min(W * .9, me.x + F.bank * W * .03)), by = Math.max(H * .11, Math.min(H * .86, me.y)) + Math.sin(t * 2.4) * H * .025, flap = Math.sin(t * 9);
   const bim = flTint(F.b);
   if (bim) { const h = H * .3 * me.k, w = h * bim.width / bim.height; g.save(); g.translate(bx, by + (ca >= 0 ? Math.min(1, ca) ** 2 * H * .12 : 0)); g.rotate(F.bank * .5 + (ca >= 0 ? Math.min(ca, 1.2) * 7 : 0)); if (ca >= 0) { const sc = 1 - Math.min(ca, 1.2) * .25; g.scale(sc, sc); }
     // its shadow on the meadow: further below and fainter the higher it flies

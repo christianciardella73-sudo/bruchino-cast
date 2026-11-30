@@ -65,7 +65,7 @@ function showErr(e) { STAT.err = String(e && e.message || e); const m = String(e
 addEventListener("error", e => showErr(e.error || e.message));
 let GOT = 0; // time the first garden arrived
 let NECTAR = null, BIRTH = null, JOY = -99, ROOMCLOSE = null, MSG = null, LEAVES = [], ANT = null; // Mimì: leaflets [i, x, depth], trip {i, t0}
-const SFX = {toc: "sfx/toc.wav", boing: "sfx/boing.wav", snore: "sfx/snore.wav", chime: "sfx/chime.wav", heart: "sfx/heart.wav", crack: "sfx/crack.wav", giggle: "sfx/giggle.wav"};
+const SFX = {toc: "sfx/toc.wav", boing: "sfx/boing.wav", snore: "sfx/snore.wav", chime: "sfx/chime.wav", heart: "sfx/heart.wav", crack: "sfx/crack.wav", giggle: "sfx/giggle.wav", no: "sfx/no.wav"};
 // ---------- sounds (the app's own) ----------
 let AC = null; const BUF = {};
 function sfxInit() { try { AC = new (window.AudioContext || window.webkitAudioContext)();
@@ -572,7 +572,10 @@ function flTint(b) { const im = SPR.fl_bfly; if (!im || !CACHE_OK) return null; 
   x.globalCompositeOperation = "destination-in"; x.drawImage(im, 0, 0); FLTINT = { k: b.sd, c }; return c; }
 function flHit(o) { if (o.hit) return; o.hit = true;
   if (o.k === "nectar") { FLIGHT.nectar++; play("toc", .7); return; }
-  FLIGHT.hits++; FLIGHT.slow = 1.0; FLIGHT.shake = .45; play("boing", .7); toPhone({ type: "hit" }); }
+  // a hit: back to the start (with the countdown); the fifth one loses the flight
+  const F = FLIGHT; F.hits++; play("boing", .8); toPhone({ type: "hit" });
+  if (F.hits >= 5) { F.lost = true; F.end = F.last; return; }
+  F.dist = 0; F.nectar = 0; F.obs.forEach(x => x.hit = false); F.t0 = F.last; F.again = F.last; }
 function flText(t, x, y, size, color, align) { g.font = `800 ${Math.round(size)}px "Google Sans", Roboto, sans-serif`; g.textAlign = align || "center"; g.textBaseline = "middle";
   g.lineWidth = size * .16; g.strokeStyle = "rgba(60,40,20,.55)"; g.lineJoin = "round"; g.strokeText(t, x, y); g.fillStyle = color || "#fff"; g.fillText(t, x, y); }
 function flightDraw(t) {
@@ -622,19 +625,21 @@ function flightDraw(t) {
   g.fillStyle = "rgba(255,255,255,.45)"; g.beginPath(); g.roundRect(px0, py, pw, H * .022, H * .011); g.fill();
   g.fillStyle = "#66BB6A"; g.beginPath(); g.roundRect(px0, py, Math.max(H * .022, pw * pr), H * .022, H * .011); g.fill();
   if (SPR.fl_leaf && F.leaf) { const lh = H * .07, lw = lh * SPR.fl_leaf.width / SPR.fl_leaf.height; g.drawImage(SPR.fl_leaf, px0 + pw + H * .015, py + H * .011 - lh / 2, lw, lh); }
+  for (let i = 0; i < 5; i++) { const left = i < 5 - F.hits, bh = H * .05, x = W * .97 - (5 - i) * bh * 1.2;
+    g.save(); g.globalAlpha = left ? 1 : .25; if (bim) g.drawImage(bim, x, H * .035, bh * bim.width / bim.height, bh); g.restore(); }
+  if (F.again && t - F.again < 2.2 && !F.end) { g.save(); g.globalAlpha = Math.min(1, (2.2 - (t - F.again)) / .5); flText(F.txt.again || "", W / 2, H * .2, H * .07, "#FFCDD2"); g.restore(); }
   if (!go) { const n = 3 - Math.floor(age), k = age % 1; g.save(); g.globalAlpha = 1 - k * .6; flText(String(n), W / 2, H * .36, H * (.22 + .1 * (1 - k)), "#fff"); g.restore(); }
   if (F.end) { const a = t - F.end;
-    if (!F.sent) { F.sent = true; play("chime", 1); setTimeout(() => play("heart", .8), 300); toPhone({ type: "flight_end", nectar: F.nectar, hits: F.hits }); }
+    if (!F.sent) { F.sent = true; if (F.lost) play("no", .8); else { play("chime", 1); setTimeout(() => play("heart", .8), 300); } toPhone({ type: "flight_end", nectar: F.nectar, hits: F.hits, won: !F.lost }); }
     g.save(); g.globalAlpha = Math.min(1, a / .6); g.fillStyle = "rgba(20,30,10,.35)"; g.fillRect(0, 0, W, H);
-    const tr = F.leaf ? SPR.fl_leaf : SPR.fl_arch; if (tr) { const h = H * .42 * (1 + .04 * Math.sin(t * 3)), w = h * tr.width / tr.height;
+    const tr = F.lost ? null : F.leaf ? SPR.fl_leaf : SPR.fl_arch; if (tr) { const h = H * .42 * (1 + .04 * Math.sin(t * 3)), w = h * tr.width / tr.height;
       const gl = g.createRadialGradient(W / 2, H * .38, 0, W / 2, H * .38, h * .8); gl.addColorStop(0, "rgba(255,248,200,.8)"); gl.addColorStop(1, "rgba(255,248,200,0)"); g.fillStyle = gl; g.fillRect(0, 0, W, H);
       g.drawImage(tr, W / 2 - w / 2, H * .38 - h / 2 - (1 - Math.min(1, a / .8)) * H * .2, w, h); }
-    flText(F.leaf ? (F.txt.win || "") : (F.txt.done || ""), W / 2, H * .7, H * .065, "#fff");
+    flText(F.lost ? (F.txt.lost || "") : F.leaf ? (F.txt.win || "") : (F.txt.done || ""), W / 2, F.lost ? H * .45 : H * .7, H * (F.lost ? .09 : .065), "#fff");
     if (im) g.drawImage(im, W / 2 - H * .16, H * .78, ih * im.width / im.height, ih);
     flText(String(F.nectar), W / 2 - H * .16 + ih * .95, H * .78 + ih / 2, H * .06, "#FFE082", "left");
-    flText((F.txt.hits || "") + " " + F.hits, W / 2 + H * .2, H * .78 + ih / 2, H * .045, "#fff");
     g.restore();
-    for (let i = 0; i < 50; i++) { const p = ((a * .35 + i / 50) % 1); g.save(); g.translate((i * 97 % 100) / 100 * W, -20 + p * H * 1.1); g.rotate(a * 3 + i); g.fillStyle = ["#FF6F91", "#FFC93C", "#6BCB77", "#4D96FF"][i % 4]; g.fillRect(-6, -8, 12, 16); g.restore(); }
+    if (!F.lost) for (let i = 0; i < 50; i++) { const p = ((a * .35 + i / 50) % 1); g.save(); g.translate((i * 97 % 100) / 100 * W, -20 + p * H * 1.1); g.rotate(a * 3 + i); g.fillStyle = ["#FF6F91", "#FFC93C", "#6BCB77", "#4D96FF"][i % 4]; g.fillRect(-6, -8, 12, 16); g.restore(); }
     if (a > 9) FLIGHT = null; }
 }
 

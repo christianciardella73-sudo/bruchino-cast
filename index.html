@@ -553,15 +553,17 @@ function toPhone(m) { try { CCTX && CCTX.getSenders().forEach(s => CCTX.sendCust
 // obstacle kinds: sprite, half width, bottom and top (world units; the butterfly flies between .1 and 1): low ones can be
 // jumped over, the branch hangs high (pass under it), the web is tall (go round it)
 const FLK = { log: ["fl_log", .42, 0, .36], branch: ["fl_branch", .42, .55, 1.15], web: ["fl_web", .34, 0, .8], mushroom: ["fl_mushroom", .30, 0, .5], rock: ["fl_rock", .32, 0, .34], grass: ["fl_grass", .30, 0, .46] };
-const FL_V = 7, FL_TIME = 50, FL_FAR = 16, FL_LANES = [-3, -2, -1, 0, 1, 2, 3]; // speed (units/s), seconds, how far we see
+const FL_V = 7, FL_TIME = 55, FL_FAR = 16, FL_LANES = [-3, -2, -1, 0, 1, 2, 3]; // speed (units/s), seconds, how far we see
 function flightStart(m, now) {
-  const r = rng(m.seed || 1), L = FL_V * FL_TIME, obs = [], kinds = Object.keys(FLK); let z = 18;
-  while (z < L - 12) { const p = z / L, n = (r() < .4 + p * .4 ? 3 : 2);
-    const lanes = FL_LANES.slice().sort(() => r() - .5).slice(0, n + (p > .5 && r() < .5 ? 1 : 0));
+  const r = rng(m.seed || 1), L = Math.round(FL_V * FL_TIME * 1.05), obs = [], kinds = Object.keys(FLK); let z = 24;
+  // easy at first (one obstacle, far apart), harder and harder; the last stretch before the leaf is the thrill
+  while (z < L - 10) { const p = z / L, last = p > .88;
+    const n = last ? 3 + (r() < .6 ? 1 : 0) : p < .2 ? 1 : p < .45 ? 1 + (r() < .5 ? 1 : 0) : p < .7 ? 2 + (r() < .3 ? 1 : 0) : 3;
+    const lanes = FL_LANES.slice().sort(() => r() - .5).slice(0, n);
     lanes.forEach(x => { const k = kinds[Math.floor(r() * kinds.length)]; // spread wide and at different heights: branches and webs can hang low or high
       obs.push({ k, x: x + (r() - .5) * .7, z: z + r() * 1.2, lift: k === "branch" ? r() * .6 : k === "web" && r() < .4 ? .5 + r() * .4 : 0 }); });
     if (r() < .75) { const free = FL_LANES.filter(x => !lanes.includes(x)); obs.push({ k: "nectar", x: free[Math.floor(r() * free.length)] || 0, y: .15 + r() * 1.2, z: z + 2.2 }); }
-    z += 7.5 - p * 3.6 + r() * 2; }
+    z += last ? 3.6 + r() : 11 - p * 6.5 + r() * 2; }
   FLIGHT = { b: m.b, leaf: !!m.leaf, txt: m.txt || {}, obs, L, dist: 0, px: 0, tx: 0, ty: 0, alt: .6, vy: 0, bank: 0, slow: 0, shake: 0, hits: 0, nectar: 0, t0: now, last: now, end: 0, sent: false,
     dots: Array.from({ length: 70 }, () => ({ x: (r() - .5) * 14, z: r() * FL_FAR, c: Math.floor(r() * 4) })) };
   play("chime", .8);
@@ -572,6 +574,8 @@ function flTint(b) { const im = SPR.fl_bfly; if (!im || !CACHE_OK) return null; 
   x.drawImage(im, 0, 0); x.globalCompositeOperation = "multiply"; const gr = x.createLinearGradient(0, 0, c.width, c.height);
   gr.addColorStop(0, hex(b.w1)); gr.addColorStop(1, hex(b.w2 != null ? b.w2 : b.w1)); x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
   x.globalCompositeOperation = "destination-in"; x.drawImage(im, 0, 0); FLTINT = { k: b.sd, c }; return c; }
+/** Speed grows along the course: calm at the start, fast at the end. */
+function flSpeed(F) { return FL_V * (.8 + .5 * Math.min(1, F.dist / F.L)) * (F.slow > 0 ? .4 : 1); }
 function flHit(o) { if (o.hit || FLIGHT.crash || FLIGHT.end) return; o.hit = true;
   if (o.k === "nectar") { FLIGHT.nectar++; play("toc", .7); return; }
   // a hit: a short crash (the butterfly tumbles, bits fly off), then back to the start; the fifth one loses the flight
@@ -589,7 +593,7 @@ function flightDraw(t) {
   const F = FLIGHT, dt = Math.min(.05, Math.max(0, t - F.last)); F.last = t;
   const age = t - F.t0, ca = F.crash ? t - F.crash.t : -1, go = age >= 3 && ca < 0;
   if (ca >= 1.5) flAfterCrash(F);
-  if (go && !F.end) { const v = FL_V * (F.slow > 0 ? .4 : 1); F.dist += v * dt; F.slow -= dt; F.shake -= dt; if (F.dist >= F.L) F.end = t; }
+  if (go && !F.end) { const v = flSpeed(F); F.dist += v * dt; F.slow -= dt; F.shake -= dt; if (F.dist >= F.L) F.end = t; }
   const target = (F.tx - .5) * 7.4; F.px += (target - F.px) * Math.min(1, dt * 8); F.bank += ((target - F.px) * .35 - F.bank) * Math.min(1, dt * 6);
   // height: the phone tilted forward = down, back = up (like a plane's stick); the camera rides just behind and above
   const ta = Math.max(.08, Math.min(1.5, .6 + F.ty * .9)), a0 = F.alt; F.alt += (ta - F.alt) * Math.min(1, dt * 5); F.vy = (F.alt - a0) / Math.max(dt, .001);
@@ -602,7 +606,7 @@ function flightDraw(t) {
   else { const sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, "#8FD3FF"); sg.addColorStop(.4, "#E9F7D9"); sg.addColorStop(1, "#7CC25A"); g.fillStyle = sg; g.fillRect(-W, -H, W * 3, H * 3); }
   // the meadow running towards us: small flowers / leaves / snow in perspective
   const dc = SEASON === "winter" ? ["#ffffff", "#E3F2FD", "#ffffff", "#CFE8FF"] : SEASON === "autumn" ? ["#E65100", "#F9A825", "#C62828", "#FFB74D"] : ["#F48FB1", "#FFF176", "#90CAF9", "#ffffff"];
-  for (const d of F.dots) { d.z -= (go && !F.end ? FL_V * (F.slow > 0 ? .4 : 1) : 0) * dt; if (d.z < .3) { d.z += FL_FAR; d.x = F.px + (Math.random() - .5) * 14; }
+  for (const d of F.dots) { d.z -= (go && !F.end ? flSpeed(F) : 0) * dt; if (d.z < .3) { d.z += FL_FAR; d.x = F.px + (Math.random() - .5) * 14; }
     const p = proj(d.x, 0, d.z); if (p.y > H * 1.1) continue; g.globalAlpha = Math.min(1, (FL_FAR - d.z) / 3); g.fillStyle = dc[d.c];
     g.beginPath(); g.ellipse(p.x, p.y, H * .018 * p.k, H * .009 * p.k, 0, 0, TAU); g.fill(); }
   g.globalAlpha = 1;

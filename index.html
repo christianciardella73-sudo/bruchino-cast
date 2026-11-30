@@ -553,7 +553,7 @@ function toPhone(m) { try { CCTX && CCTX.getSenders().forEach(s => CCTX.sendCust
 // obstacle kinds: sprite, half width, bottom and top (world units; the butterfly flies between .1 and 1): low ones can be
 // jumped over, the branch hangs high (pass under it), the web is tall (go round it)
 const FLK = { log: ["fl_log", .42, 0, .36], branch: ["fl_branch", .42, .55, 1.15], web: ["fl_web", .34, 0, .8], mushroom: ["fl_mushroom", .30, 0, .5], rock: ["fl_rock", .32, 0, .34], grass: ["fl_grass", .30, 0, .46] };
-const FL_V = 7, FL_TIME = 55, FL_FAR = 16, FL_LANES = [-3, -2, -1, 0, 1, 2, 3]; // speed (units/s), seconds, how far we see
+const FL_BZ = 1.3, FL_V = 7, FL_TIME = 55, FL_FAR = 16, FL_LANES = [-3, -2, -1, 0, 1, 2, 3]; // speed (units/s), seconds, how far we see
 function flightStart(m, now) {
   const r = rng(m.seed || 1), L = Math.round(FL_V * FL_TIME * 1.05), obs = [], kinds = Object.keys(FLK); let z = 24;
   // easy at first (one obstacle, far apart), harder and harder; the last stretch before the leaf is the thrill
@@ -597,12 +597,13 @@ function flightDraw(t) {
   const target = (F.tx - .5) * 7.4; F.px += (target - F.px) * Math.min(1, dt * 8); F.bank += ((target - F.px) * .35 - F.bank) * Math.min(1, dt * 6);
   // height: the phone tilted forward = down, back = up (like a plane's stick); the camera rides just behind and above
   const ta = Math.max(.08, Math.min(1.5, .6 + F.ty * .9)), a0 = F.alt; F.alt += (ta - F.alt) * Math.min(1, dt * 5); F.vy = (F.alt - a0) / Math.max(dt, .001);
-  const ch = F.alt + .29, hy = H * .40; // camera height; horizon (as in the Canva backgrounds)
-  const proj = (x, y, z) => { const k = 1 / Math.max(.25, z); return { x: W / 2 + (x - F.px) * W * .4 * k, y: hy + (ch - y) * H * 1.1 * k, k }; };
+  // the camera follows the butterfly only in part, so on screen it really moves: up to the top half, down to the meadow, to the sides
+  const ch = .74 + (F.alt - .6) * .55, cx = F.px * .7, hy = H * .40; // camera height and side; horizon (as in the Canva backgrounds)
+  const proj = (x, y, z) => { const k = 1 / Math.max(.25, z); return { x: W / 2 + (x - cx) * W * .4 * k, y: hy + (ch - y) * H * 1.1 * k, k }; };
   const quake = ca >= 0 ? (1 - ca / 1.5) * H * .025 : 0; // the world shakes with the crash
   g.save(); g.translate(W / 2 + Math.sin(t * 53) * quake, H * .7 + Math.cos(t * 47) * quake); g.rotate(-F.bank * .12); g.translate(-W / 2, -H * .7); // the whole world banks in the turns
   // background: far away, it barely slides
-  const bg = flBg(); if (bg) { const s = 1.3, bw = W * s, bh = H * s; g.drawImage(bg, (W - bw) / 2 - F.px * W * .02, (H - bh) / 2 + H * .02 - (ch - .74) * H * .06, bw, bh); }
+  const bg = flBg(); if (bg) { const s = 1.3, bw = W * s, bh = H * s; g.drawImage(bg, (W - bw) / 2 - cx * W * .03, (H - bh) / 2 + H * .02 - (ch - .74) * H * .06, bw, bh); }
   else { const sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, "#8FD3FF"); sg.addColorStop(.4, "#E9F7D9"); sg.addColorStop(1, "#7CC25A"); g.fillStyle = sg; g.fillRect(-W, -H, W * 3, H * 3); }
   // the meadow running towards us: small flowers / leaves / snow in perspective
   const dc = SEASON === "winter" ? ["#ffffff", "#E3F2FD", "#ffffff", "#CFE8FF"] : SEASON === "autumn" ? ["#E65100", "#F9A825", "#C62828", "#FFB74D"] : ["#F48FB1", "#FFF176", "#90CAF9", "#ffffff"];
@@ -624,23 +625,23 @@ function flightDraw(t) {
         g.save(); g.translate(b0.x, b0.y); g.rotate(sway); g.drawImage(im, -w / 2, -h, w, h); g.restore(); } }
     g.restore();
     // collision when it reaches the butterfly: beside it, and at its height
-    if (z < 1.15 && z > .55 && !o.hit) {
+    if (z < FL_BZ + .3 && z > FL_BZ - .3 && !o.hit) {
       if (o.k === "nectar") { if (Math.abs(o.x - F.px) < .45 && Math.abs(o.y - F.alt) < .2) flHit(o); }
       else { const K = FLK[o.k]; const up = o.lift || 0; if (Math.abs(o.x - F.px) < K[1] + .1 && F.alt > K[2] + up - .06 && F.alt < K[3] + up + .06) flHit(o); } } }
   // the flower arch and the leaf at the end of the course
   const zA = F.L - F.dist; if (zA > .35 && zA < FL_FAR) { const p = proj(0, 0, zA), im = SPR.fl_arch; if (im) { const h = H * 1.1 * 1.5 * p.k, w = h * im.width / im.height; g.drawImage(im, p.x - w / 2, p.y - h, w, h); } }
   g.restore();
   // the butterfly, from behind, low in the middle: leans into the turns, shakes after a hit
-  const bx = W / 2 + F.bank * W * .08 + (F.shake > 0 ? Math.sin(t * 60) * H * .012 : 0), by = H * .72 + Math.sin(t * 2.4) * H * .035 + Math.sin(t * 9) * H * .008, flap = Math.sin(t * 9);
+  const me = proj(F.px, F.alt, FL_BZ), bx = Math.max(W * .1, Math.min(W * .9, me.x + F.bank * W * .03)), by = Math.max(H * .16, Math.min(H * .86, me.y)) + Math.sin(t * 2.4) * H * .025, flap = Math.sin(t * 9);
   const bim = flTint(F.b);
-  if (bim) { const h = H * .24, w = h * bim.width / bim.height; g.save(); g.translate(bx, by + (ca >= 0 ? Math.min(1, ca) ** 2 * H * .12 : 0)); g.rotate(F.bank * .5 + (ca >= 0 ? Math.min(ca, 1.2) * 7 : 0)); if (ca >= 0) { const sc = 1 - Math.min(ca, 1.2) * .25; g.scale(sc, sc); }
+  if (bim) { const h = H * .3 * me.k, w = h * bim.width / bim.height; g.save(); g.translate(bx, by + (ca >= 0 ? Math.min(1, ca) ** 2 * H * .12 : 0)); g.rotate(F.bank * .5 + (ca >= 0 ? Math.min(ca, 1.2) * 7 : 0)); if (ca >= 0) { const sc = 1 - Math.min(ca, 1.2) * .25; g.scale(sc, sc); }
     // its shadow on the meadow: further below and fainter the higher it flies
-    const sy = Math.min(H * .3, (hy + ch * H * 1.1) - by); g.save(); g.rotate(-F.bank * .5); g.globalAlpha = .28 / (1 + F.alt * 2); g.fillStyle = "#000";
+    const sy = Math.min(H * .6, proj(F.px, 0, FL_BZ).y - by); g.save(); g.rotate(-F.bank * .5); g.globalAlpha = .28 / (1 + F.alt * 2); g.fillStyle = "#000";
     g.beginPath(); g.ellipse(0, sy, w * .25 / (1 + F.alt), h * .05 / (1 + F.alt), 0, 0, TAU); g.fill(); g.restore();
     g.rotate(-Math.max(-.25, Math.min(.25, F.vy * .12))); g.scale(1, Math.max(.45, Math.min(.8, .62 - F.vy * .1))); // nose up when climbing, down when diving // seen from behind and above: the body leans forward, head towards the horizon
     // each wing rotates around the body: up and down, as seen from behind
-    for (const side of [-1, 1]) { g.save(); g.rotate(side * flap * .38); g.beginPath(); g.rect(side < 0 ? -w : 0, -h, w, 2 * h); g.clip();
-      g.scale(.85 + .15 * Math.abs(flap), 1); g.drawImage(bim, -w / 2, -h / 2, w, h); g.restore(); }
+    // wings beat: the whole butterfly narrows and opens (no split in the middle)
+    g.scale(.55 + .45 * Math.abs(Math.cos(t * 9)), 1); g.drawImage(bim, -w / 2, -h / 2, w, h);
     g.restore(); }
   else butterfly(F.b, .55 + .45 * Math.abs(flap), bx, by, H * .14, t);
   if (ca >= 0) { // the crash: a flash, bits of the obstacle flying off, little stars circling the dizzy butterfly

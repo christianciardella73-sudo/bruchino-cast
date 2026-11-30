@@ -591,8 +591,8 @@ function flText(t, x, y, size, color, align) { g.font = `800 ${Math.round(size)}
   g.lineWidth = size * .16; g.strokeStyle = "rgba(60,40,20,.55)"; g.lineJoin = "round"; g.strokeText(t, x, y); g.fillStyle = color || "#fff"; g.fillText(t, x, y); }
 function flightDraw(t) {
   const F = FLIGHT, dt = Math.min(.05, Math.max(0, t - F.last)); F.last = t;
+  if (F.crash && t - F.crash.t >= 1.5) flAfterCrash(F); // the crash is over: back to the start (before reading it below)
   const age = t - F.t0, ca = F.crash ? t - F.crash.t : -1, go = age >= 3 && ca < 0;
-  if (ca >= 1.5) flAfterCrash(F);
   if (go && !F.end) { const v = flSpeed(F); F.dist += v * dt; F.slow -= dt; F.shake -= dt; if (F.dist >= F.L) F.end = t; }
   const target = (F.tx - .5) * 7.4; F.px += (target - F.px) * Math.min(1, dt * 8); F.bank += ((target - F.px) * .35 - F.bank) * Math.min(1, dt * 6);
   // height: the phone tilted forward = down, back = up (like a plane's stick); the camera rides just behind and above

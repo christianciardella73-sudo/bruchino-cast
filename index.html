@@ -688,7 +688,7 @@ function flightDraw(t) {
       g.beginPath(); const r = H * .018; for (let j = 0; j < 10; j++) { const rr = j % 2 ? r * .45 : r, aa = j * Math.PI / 5 + t * 3; g.lineTo(x + Math.cos(aa) * rr, y + Math.sin(aa) * rr); } g.closePath(); g.fill(); g.stroke(); g.restore(); }
   }
   if (F.shield > t) { const left = F.shield - t, blink = left < 1.5 ? .5 + .5 * Math.sin(t * 20) : 1, rr = H * .17 * (1 + .04 * Math.sin(t * 6)), sim = SPR.fl_shield;
-    g.save(); g.globalAlpha = .75 * blink;
+    g.save(); g.globalAlpha = .55 * blink;
     if (sim) g.drawImage(sim, bx - rr, by - rr, rr * 2, rr * 2);
     else { const sg = g.createRadialGradient(bx, by, rr * .6, bx, by, rr); sg.addColorStop(0, "rgba(180,230,255,.05)"); sg.addColorStop(.85, "rgba(150,220,255,.35)"); sg.addColorStop(1, "rgba(255,255,255,.8)"); g.fillStyle = sg; g.beginPath(); g.arc(bx, by, rr, 0, TAU); g.fill(); }
     g.restore();

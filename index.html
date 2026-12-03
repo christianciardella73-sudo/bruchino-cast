@@ -682,6 +682,13 @@ function flRecord(score) { // best of the day and of all time, kept on this TV
   return { best: rec.all, newAll: score > prev && score > 0, newDay: score > prevDay && score > 0 }; }
 function flStar(x, y, r, fill) { g.beginPath(); for (let j = 0; j < 10; j++) { const rr = j % 2 ? r * .45 : r, a = -Math.PI / 2 + j * Math.PI / 5; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath();
   g.fillStyle = fill ? "#FFD54F" : "rgba(255,255,255,.3)"; g.fill(); g.lineWidth = r * .12; g.strokeStyle = "rgba(120,80,0,.6)"; g.stroke(); }
+/** Secret for testing: shake the phone left-right 4 times during the countdown → jump to the next season (no prize then). */
+function flWiggle(F, x, now) { if (now - F.t0 >= 3 || F.crash || F.pause || F.end) { F.wig = null; return; }
+  const side = x > .55 ? 1 : x < -.55 ? -1 : 0; if (!side) return;
+  const w = F.wig || (F.wig = { side: 0, n: 0, t: now }); if (side !== w.side) { w.n = now - w.t < 1.2 ? w.n + 1 : 1; w.side = side; w.t = now; }
+  if (w.n >= 4) { F.wig = null; F.cheat = true; const i = (F.seasons.indexOf(F.season) + 1) % 4; F.seasons = F.seasons.slice(i).concat(F.seasons.slice(0, i)).map((s2, k, arr) => arr[k]);
+    F.leg = 0; F.season = F.seasons[0]; F.seasons.forEach((ss, k) => FL_SEASONS_OF[F.seed * 4 + k] = ss); const c = flCourse(F.seed, 0);
+    F.obs = c.obs; F.L = c.L; F.dist = 0; F.t0 = now; F.cd = -1; F.music = 0; play("chime", 1); flPop(F, "\u2728", "#E1F5FE", true); } }
 function flightDraw(t) {
   const F = FLIGHT, dt = Math.min(.05, Math.max(0, t - F.last)); F.last = t;
   if (F.crash && t - F.crash.t >= 1.5) flAfterCrash(F); // the crash is over: back to the start (before reading it below)
@@ -832,7 +839,7 @@ function flightDraw(t) {
     flText(F.txt.go || "GO!", W / 2, H * .36, H * (.16 + k * .06), "#FFD54F"); g.restore(); }
   if (age < 3 && ca < 0) { const n = 3 - Math.floor(age), k = age % 1; g.save(); g.globalAlpha = 1 - k * .6; flText(String(n), W / 2, H * .36, H * (.22 + .1 * (1 - k)), "#fff"); g.restore(); }
   if (F.end) { const a = t - F.end;
-    if (!F.sent) { F.sent = true; if (F.lost) play("no", .8); else { play("chime", 1); setTimeout(() => play("heart", .8), 300); } toPhone({ type: "flight_end", nectar: F.nectar, hits: F.hits, won: F.legsWon > 0 }); F.rec = flRecord(Math.floor(F.score)); if (F.rec.newAll) setTimeout(() => play("chime", 1), 700); }
+    if (!F.sent) { F.sent = true; if (F.lost) play("no", .8); else { play("chime", 1); setTimeout(() => play("heart", .8), 300); } toPhone({ type: "flight_end", nectar: F.nectar, hits: F.hits, won: F.legsWon > 0 && !F.cheat }); F.rec = flRecord(Math.floor(F.score)); if (F.rec.newAll) setTimeout(() => play("chime", 1), 700); }
     g.save(); g.globalAlpha = Math.min(1, a / .6); g.fillStyle = "rgba(20,30,10,.35)"; g.fillRect(0, 0, W, H);
     const tr = F.lost ? null : F.leaf && F.legsWon > 0 ? SPR.fl_leaf : SPR.fl_arch; if (tr) { const h = H * .42 * (1 + .04 * Math.sin(t * 3)), w = h * tr.width / tr.height;
       const gl = g.createRadialGradient(W / 2, H * .38, 0, W / 2, H * .38, h * .8); gl.addColorStop(0, "rgba(255,248,200,.8)"); gl.addColorStop(1, "rgba(255,248,200,0)"); g.fillStyle = gl; g.fillRect(0, 0, W, H);
@@ -1070,7 +1077,7 @@ window.addEventListener("DOMContentLoaded", function startCast() { try {
         else { loadRoom(m.id); ROOM = { id: m.id, st: m.st || {}, open: ROOM && ROOM.id === m.id ? ROOM.open : now };
           const R = ROOMS[m.id]; if (m.tap && R && R.hot) { const h = R.hot.find(x => x.id === m.tap); if (h && h.sfx) play(h.sfx, .8); } } }
       else if (m.type === "flight") flightStart(m, now);
-      else if (m.type === "steer") { if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, .5 + (+m.x || 0) * .5)); FLIGHT.ty = Math.max(-1, Math.min(1, +m.y || 0)); } }
+      else if (m.type === "steer") { if (FLIGHT) flWiggle(FLIGHT, +m.x || 0, now); if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, .5 + (+m.x || 0) * .5)); FLIGHT.ty = Math.max(-1, Math.min(1, +m.y || 0)); } }
       else if (m.type === "glow") GLOW = m.i >= 0 ? { i: m.i, gold: !!m.gold } : null;
       else if (m.type === "flight_stop") FLIGHT = null;
       else if (m.type === "msg") { MSG = { text: m.text, t: now }; play("chime", .8); }

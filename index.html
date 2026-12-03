@@ -820,6 +820,16 @@ function flightDraw(t) {
     for (let k = 0; k < 3; k++) flStar(W / 2 + (k - 1) * H * .1, H * .74, H * .04 * (1 + (k < F.pause.stars ? .1 * Math.sin(t * 5 + k) : 0)), k < F.pause.stars);
     if (F.txt.next) flText(F.txt.next, W / 2, H * .64, H * .05, "#E1F5FE"); g.restore(); }
   if (F.again && t - F.again < 2.2 && !F.end) { g.save(); g.globalAlpha = Math.min(1, (2.2 - (t - F.again)) / .5); flText(F.txt.again || "", W / 2, H * .2, H * .07, "#FFCDD2"); g.restore(); }
+  // countdown sounds: three beeps and a brighter "go" chord (also after a crash and at each new season)
+  { const c = age < 3 && ca < 0 && !F.pause ? Math.floor(age) : age >= 3 && age < 3.6 && ca < 0 && !F.pause ? 3 : -1;
+    if (c >= 0 && c !== F.cd && AC && flMix()) { const at = AC.currentTime + .01; if (AC.state === "suspended") AC.resume();
+      if (c < 3) { flBell(76, at, .35, .16); flTone(64, at, .3, .06, "triangle"); }
+      else { [72, 76, 79, 84].forEach((n, k) => flBell(n, at + k * .04, .9, .12)); flKick(at, .3); flNoise(at, .4, .08, 3000); } }
+    F.cd = c; if (age >= 3.6) F.cd = -1; }
+  if (age >= 3 && age < 3.7 && ca < 0 && !F.pause) { const k = (age - 3) / .7; g.save(); g.globalAlpha = 1 - k; // the "go" burst
+    for (let j = 0; j < 16; j++) { const an = j * TAU / 16; g.strokeStyle = ["#FFD54F", "#FF8A65", "#81D4FA", "#B9F6CA"][j % 4]; g.lineWidth = H * .012; g.beginPath();
+      g.moveTo(W / 2 + Math.cos(an) * H * (.05 + k * .3), H * .36 + Math.sin(an) * H * (.05 + k * .3)); g.lineTo(W / 2 + Math.cos(an) * H * (.1 + k * .45), H * .36 + Math.sin(an) * H * (.1 + k * .45)); g.stroke(); }
+    flText(F.txt.go || "GO!", W / 2, H * .36, H * (.16 + k * .06), "#FFD54F"); g.restore(); }
   if (age < 3 && ca < 0) { const n = 3 - Math.floor(age), k = age % 1; g.save(); g.globalAlpha = 1 - k * .6; flText(String(n), W / 2, H * .36, H * (.22 + .1 * (1 - k)), "#fff"); g.restore(); }
   if (F.end) { const a = t - F.end;
     if (!F.sent) { F.sent = true; if (F.lost) play("no", .8); else { play("chime", 1); setTimeout(() => play("heart", .8), 300); } toPhone({ type: "flight_end", nectar: F.nectar, hits: F.hits, won: F.legsWon > 0 }); F.rec = flRecord(Math.floor(F.score)); if (F.rec.newAll) setTimeout(() => play("chime", 1), 700); }

@@ -640,17 +640,41 @@ function flMover(o, t) { const s = Math.sin(t * o.f + o.ph);
   if (o.m === "snowball") { const x = o.x + s * .8; return { x, y: .22, y0: 0, y1: .44 }; }
   if (o.m === "leaf") { const x = o.x + s * o.amp, y = o.y + Math.sin(t * 1.7 + o.ph) * .35; return { x, y, y0: y - .15, y1: y + .15 }; }
   const x = o.x + Math.sin(t * o.f * 2.2 + o.ph) * o.amp * .6, y = o.y + Math.sin(t * 3.1 + o.ph) * .2; return { x, y, y0: y - .13, y1: y + .13 }; } // bee
-// ---- music: a little tune for each season, faster towards the arch, a drum roll at the end (Web Audio, quiet)
-const FL_TUNE = { spring: [0, 2, 4, 7, 9, 7, 4, 2], summer: [0, 4, 7, 9, 7, 4, 2, 4], autumn: [0, 3, 5, 7, 5, 3, 0, -2], winter: [0, 7, 5, 4, 2, 4, 5, 7] };
-function flNote(freq, at, dur, vol, type) { try { const o = AC.createOscillator(), gn = AC.createGain(); o.type = type || "triangle"; o.frequency.value = freq;
-  gn.gain.setValueAtTime(0, at); gn.gain.linearRampToValueAtTime(vol, at + .02); gn.gain.exponentialRampToValueAtTime(.0005, at + dur); o.connect(gn); gn.connect(AC.destination); o.start(at); o.stop(at + dur + .05); } catch (e) {} }
-function flMusic(F, playing) { if (!AC || !playing) { F.music = 0; return; } if (AC.state === "suspended") AC.resume();
-  const now = AC.currentTime, p = Math.min(1, F.dist / F.L), beat = .3 - .1 * p, base = { spring: 392, summer: 440, autumn: 349, winter: 523 }[F.season] || 392, tune = FL_TUNE[F.season] || FL_TUNE.spring;
-  if (!F.music || F.music < now) F.music = now + .05;
-  while (F.music < now + .25) { const i = Math.round(F.music / beat), at = F.music;
-    if (p > .93) flNote(110 + (i % 2) * 10, at, .08, .05, "square"); // drum roll before the arch
-    else { flNote(base * Math.pow(2, tune[i % 8] / 12), at, beat * .9, .035); if (i % 4 === 0) flNote(base / 4, at, beat * 1.8, .04, "sine"); }
-    F.music += p > .93 ? beat / 3 : beat; } }
+// ---- music: a small band made with Web Audio — a soft pad on the chords, a bell melody, bass, light drums, a touch of echo.
+// One piece per season (key, tempo, chords, tune); it speeds up a little towards the arch, with a drum roll at the very end.
+const FL_SONG = {
+  spring: { root: 60, bpm: 112, prog: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], mel: [12, null, 14, 16, null, 19, 16, 14, 12, null, 9, null, 7, 9, 12, null] },
+  summer: { root: 62, bpm: 124, prog: [[0, 4, 7], [5, 9, 12], [7, 11, 14], [5, 9, 12]], mel: [16, 14, 12, null, 14, 16, 19, null, 21, 19, 16, 14, 16, null, 12, null] },
+  autumn: { root: 57, bpm: 100, prog: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], mel: [12, null, 15, 14, 12, null, 10, null, 12, 15, 17, null, 15, 14, 12, null] },
+  winter: { root: 65, bpm: 92, prog: [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], mel: [24, null, 19, null, 21, 19, 16, null, 19, null, 16, 14, 12, null, null, null] } };
+let FLMIX = null, FLNOISE = null;
+function flMix() { if (FLMIX || !AC) return FLMIX; try {
+  const out = AC.createGain(), lp = AC.createBiquadFilter(), dl = AC.createDelay(1), fb = AC.createGain(), wet = AC.createGain();
+  out.gain.value = .55; lp.type = "lowpass"; lp.frequency.value = 5200; dl.delayTime.value = .27; fb.gain.value = .28; wet.gain.value = .22;
+  out.connect(lp); lp.connect(AC.destination); out.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(lp);
+  const nb = AC.createBuffer(1, AC.sampleRate * .3, AC.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  FLNOISE = nb; FLMIX = out; } catch (e) {} return FLMIX; }
+const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
+function flTone(n, at, dur, vol, type, attack) { try { const o = AC.createOscillator(), gn = AC.createGain(); o.type = type; o.frequency.value = mtof(n);
+  gn.gain.setValueAtTime(0, at); gn.gain.linearRampToValueAtTime(vol, at + (attack || .01)); gn.gain.exponentialRampToValueAtTime(.0003, at + dur); o.connect(gn); gn.connect(FLMIX); o.start(at); o.stop(at + dur + .05); } catch (e) {} }
+function flBell(n, at, dur, vol) { flTone(n, at, dur, vol, "sine", .005); flTone(n + 12, at, dur * .5, vol * .25, "sine", .005); flTone(n + 19, at, dur * .25, vol * .08, "sine", .005); }
+function flNoise(at, dur, vol, freq) { try { const src = AC.createBufferSource(), f = AC.createBiquadFilter(), gn = AC.createGain(); src.buffer = FLNOISE; f.type = "highpass"; f.frequency.value = freq;
+  gn.gain.setValueAtTime(vol, at); gn.gain.exponentialRampToValueAtTime(.0003, at + dur); src.connect(f); f.connect(gn); gn.connect(FLMIX); src.start(at); src.stop(at + dur + .02); } catch (e) {} }
+function flKick(at, vol) { try { const o = AC.createOscillator(), gn = AC.createGain(); o.frequency.setValueAtTime(130, at); o.frequency.exponentialRampToValueAtTime(45, at + .12);
+  gn.gain.setValueAtTime(vol, at); gn.gain.exponentialRampToValueAtTime(.0003, at + .18); o.connect(gn); gn.connect(FLMIX); o.start(at); o.stop(at + .2); } catch (e) {} }
+function flMusic(F, playing) { if (!AC || !playing || !flMix()) { F.music = 0; return; } if (AC.state === "suspended") AC.resume();
+  const song = FL_SONG[F.season] || FL_SONG.spring, p = Math.min(1, F.dist / F.L), step = 60 / (song.bpm * (1 + .12 * p)) / 2, now = AC.currentTime; // eighth notes
+  if (!F.music || F.music < now) { F.music = now + .05; F.step = 0; }
+  while (F.music < now + .3) { const at = F.music, i = F.step, bar = Math.floor(i / 16) % 4, s16 = i % 16, ch = song.prog[bar].map(x => x + song.root);
+    if (p > .93) { flNoise(at, .06, .12, 2500); if (i % 2 === 0) flKick(at, .25); F.music += step / 2; F.step++; continue; } // drum roll before the arch
+    if (s16 === 0) ch.forEach(n => { flTone(n, at, step * 16, .022, "triangle", .5); flTone(n + .07, at, step * 16, .015, "sawtooth", .6); }); // pad
+    if (s16 % 4 === 0) flTone(ch[0] - 24, at, step * 3, .09, "sine", .01);               // bass on the beats
+    if (s16 % 4 === 2) flTone(ch[(s16 / 2) % 3] - 12, at, step * 1.5, .04, "triangle");    // bass walk
+    const m = song.mel[s16]; if (m != null) flBell(song.root + m, at, step * 3, .06);    // bell melody
+    if (s16 % 8 === 0) flKick(at, .18);                                                   // soft kick
+    if (s16 % 2 === 1) flNoise(at, .04, .03, 7000);                                       // hi-hat
+    if (s16 === 12) flNoise(at, .12, .05, 1800);                                          // snare-ish
+    F.music += step; F.step++; } }
 function flRecord(score) { // best of the day and of all time, kept on this TV
   let r = {}; try { r = JSON.parse(localStorage.getItem("bruchinoFlightRec") || "{}"); } catch (e) {}
   const day = new Date().toDateString(), prev = Math.max(r.all || 0, 0), prevDay = r.d === day ? r.day || 0 : 0;

@@ -593,8 +593,10 @@ function flightStart(m, now) {
     dots: Array.from({ length: 70 }, () => ({ x: (r() - .5) * 14, z: r() * FL_FAR, c: Math.floor(r() * 4) })) };
   play("chime", .8);
 }
-let FLTINT = null; // the grey butterfly coloured like the chosen one (made once per flight)
-function flTint(b) { const im = SPR.fl_bfly; if (!im || !CACHE_OK) return null; if (FLTINT && FLTINT.k === b.sd) return FLTINT.c;
+let FLTINT = null; // the grey butterfly coloured like the chosen one (only if its species has no illustration)
+/** The flying butterfly: its own illustrated species (golden if golden), as in the garden; the grey one tinted only as a fallback. */
+function flTint(b) { const sp = SPR["b_" + b.s]; if (sp) return b.v === 3 ? tinted(sp, "g" + b.s, "rgba(255,190,20,.6)") : sp;
+  const im = SPR.fl_bfly; if (!im || !CACHE_OK) return null; if (FLTINT && FLTINT.k === b.sd) return FLTINT.c;
   const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const x = c.getContext("2d", SOFT);
   x.drawImage(im, 0, 0); x.globalCompositeOperation = "multiply"; const gr = x.createLinearGradient(0, 0, c.width, c.height);
   gr.addColorStop(0, hex(b.w1)); gr.addColorStop(1, hex(b.w2 != null ? b.w2 : b.w1)); x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
@@ -781,7 +783,7 @@ function flightDraw(t) {
     // its shadow on the meadow: further below and fainter the higher it flies
     const sy = Math.min(H * .6, proj(F.px, 0, FL_BZ).y - by); g.save(); g.rotate(-F.bank * .5); g.globalAlpha = .28 / (1 + F.alt * 2); g.fillStyle = "#000";
     g.beginPath(); g.ellipse(0, sy, w * .25 / (1 + F.alt), h * .05 / (1 + F.alt), 0, 0, TAU); g.fill(); g.restore();
-    g.rotate(-Math.max(-.25, Math.min(.25, F.vy * .12))); g.scale(1, Math.max(.45, Math.min(.8, .62 - F.vy * .1))); // nose up when climbing, down when diving // seen from behind and above: the body leans forward, head towards the horizon
+    g.rotate(-Math.max(-.25, Math.min(.25, F.vy * .12))); const own = !!SPR["b_" + F.b.s]; g.scale(1, own ? Math.max(.78, Math.min(.98, .88 - F.vy * .06)) : Math.max(.45, Math.min(.8, .62 - F.vy * .1))); if (own) g.scale(.8, .8); // nose up when climbing, down when diving // seen from behind and above: the body leans forward, head towards the horizon
     // each wing rotates around the body: up and down, as seen from behind
     // wings beat: the whole butterfly narrows and opens (no split in the middle)
     g.scale(.55 + .45 * Math.abs(Math.cos(t * 9)), 1); g.drawImage(bim, -w / 2, -h / 2, w, h);

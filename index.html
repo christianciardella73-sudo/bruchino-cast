@@ -68,7 +68,8 @@ let NECTAR = null, BIRTH = null, JOY = -99, ROOMCLOSE = null, MSG = null, LEAVES
 const SFX = {toc: "sfx/toc.wav", boing: "sfx/boing.wav", snore: "sfx/snore.wav", chime: "sfx/chime.wav", heart: "sfx/heart.wav", crack: "sfx/crack.wav", giggle: "sfx/giggle.wav", no: "sfx/no.wav"};
 // ---------- sounds (the app's own) ----------
 let AC = null; const BUF = {};
-function sfxInit() { try { AC = new (window.AudioContext || window.webkitAudioContext)();
+function sfxInit() { try { const A = window.AudioContext || window.webkitAudioContext; // big buffers: no crackles when drawing keeps the CPU busy
+  try { AC = new A({ latencyHint: "playback", sampleRate: 32000 }); } catch (e) { AC = new A(); }
   Object.keys(SFX).forEach(k => fetch(SFX[k]).then(r => r.arrayBuffer()).then(a => AC.decodeAudioData(a, b => { BUF[k] = b; }, () => {}))); } catch (e) { AC = null; } }
 function play(k, vol) { try { if (!AC || !BUF[k]) return; if (AC.state === "suspended") AC.resume();
   const src = AC.createBufferSource(), gn = AC.createGain(); gn.gain.value = vol == null ? 1 : vol; src.buffer = BUF[k]; src.connect(gn); gn.connect(AC.destination); src.start(0); } catch (e) {} }
@@ -793,7 +794,8 @@ function flRender(season, bars, p0, p1, dur, sr) { const song = FL_SONG[season],
 function flLoad(url) { return fetch(url).then(r => r.arrayBuffer()).then(a => new Promise((ok, ko) => AC.decodeAudioData(a, ok, ko))); }
 function flPrepare(season) { if (!season || FLBUF[season] || !AC) return; const e = FLBUF[season] = {};
   flLoad("music/" + season + ".ogg").then(buf => { [e.ls, e.le] = flLoop(season); e.buf = buf; }, () => { delete FLBUF[season]; });
-  flLoad("music/" + season + "_roll.ogg").then(buf => { e.roll = buf; }, () => {}); }
+  flLoad("music/" + season + "_roll.ogg").then(buf => { e.roll = buf; }, () => {});
+  flLoad("music/" + season + "_fx.ogg").then(buf => { e.fx = buf; }, () => {}); }
 function flSrc(F, buf, loop, at, ls, le) { const s = AC.createBufferSource(), gn = AC.createGain(); s.buffer = buf; gn.gain.setValueAtTime(0, at); gn.gain.linearRampToValueAtTime(.9, at + .06);
   if (loop) { s.loop = true; s.loopStart = ls; s.loopEnd = le; } s.connect(gn); gn.connect(AC.destination); s.start(at); F.src = { s, gn }; }
 function flStopSrc(F, now, fade) { if (!F.src) return; const { s, gn } = F.src; F.src = null; try { gn.gain.cancelScheduledValues(now); gn.gain.setValueAtTime(gn.gain.value, now);
@@ -808,7 +810,19 @@ function flMusic(F, playing) { if (!AC) return; const now = AC.currentTime;
   if (p > .93) { if (F.mus !== "roll") { flStopSrc(F, now, .15); if (e.roll) flSrc(F, e.roll, false, now + .02); F.mus = "roll"; } return; }
   if (F.mus !== F.season) { flStopSrc(F, now); flSrc(F, e.buf, true, now + .02, e.ls, e.le); F.mus = F.season; } }
 /** Musical effects in the key of the season: honey climbs a scale with the combo, shield, ring, life, crash, fanfares, countdown. */
-function flCue(kind, F, x, at) { if (!AC || !flMix()) return; try { if (AC.state === "suspended") AC.resume(); if (at == null) at = AC.currentTime + .01;
+// The effects too are rendered beforehand (one file per season, music/<season>_fx.ogg, mono): slices played from FL_CUES.
+const FL_CUES = [["h0", 1.4], ["h1", 1.4], ["h2", 1.4], ["h3", 1.4], ["h4", 1.4], ["h5", 1.4], ["h6", 1.4], ["h7", 1.4], ["h8", 1.4], ["h9", 1.4],
+  ["gold", 2.4], ["shield", 2.4], ["ring", 2], ["life", 2.2], ["crash", 3.6], ["leg", 3.2], ["win", 5.5], ["lost", 3.2], ["c0", 1.4], ["c3", 2.4]];
+const FL_CUE_AT = {}; FL_CUES.reduce((t, [k, d]) => { FL_CUE_AT[k] = [t, d]; return t + d; }, 0);
+function flCueName(kind, F, x) { return kind === "honey" ? "h" + Math.min(9, Math.max(0, (F.combo || 1) - 1)) : kind === "count" ? (x < 3 ? "c0" : "c3") : kind; }
+function flRenderCues(season) { const sr = 44100, total = FL_CUES.reduce((t, c) => t + c[1], 0), ctx = new OfflineAudioContext(1, Math.ceil(sr * total), sr), save = [AC, FLMIX, FLBUS, FLOUT];
+  AC = ctx; FLMIX = null; FLBUS = {};
+  try { flMix(); FL_CUES.forEach(([k]) => { const F = { season, combo: k[0] === "h" && k.length === 2 ? +k[1] + 1 : 1 }, kind = k[0] === "h" && k.length === 2 ? "honey" : k[0] === "c" && k.length === 2 ? "count" : k;
+    flCueSynth(kind, F, k === "c0" ? 0 : 3, FL_CUE_AT[k][0] + .01); }); } catch (e) {}
+  [AC, FLMIX, FLBUS, FLOUT] = save; return ctx.startRendering(); }
+function flCue(kind, F, x) { try { const e = FLBUF[F.season] || FLBUF[F.seasons && F.seasons[0]]; if (!AC || !e || !e.fx) return; if (AC.state === "suspended") AC.resume();
+  const [off, dur] = FL_CUE_AT[flCueName(kind, F, x)], s = AC.createBufferSource(); s.buffer = e.fx; s.connect(AC.destination); s.start(AC.currentTime + .005, off, dur); } catch (e) {} }
+function flCueSynth(kind, F, x, at) { if (!AC || !flMix()) return; try { if (AC.state === "suspended") AC.resume(); if (at == null) at = AC.currentTime + .01;
   const song = flSong(F), r = song.root + 12 - (song.root > 60 ? 12 : 0), minor = song.sc === "min", pent = minor ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9], third = minor ? 3 : 4;
   const pn = j => r + 12 + pent[j % 5] + 12 * Math.floor(j / 5);
   if (kind === "honey") { const j = Math.min(9, Math.max(0, (F.combo || 1) - 1)); FLI.bell(pn(j), at, .5, .14, "fx"); FLI.marimba(pn(j) - 12, at, .3, .08, "fx"); }
@@ -816,7 +830,7 @@ function flCue(kind, F, x, at) { if (!AC || !flMix()) return; try { if (AC.state
   else if (kind === "shield") { [0, third, 7, 12, 12 + third].forEach((d, j) => FLI.celesta(r + 12 + d, at + j * .05, .8, .07, "fx")); flNz(at, .06, "fx", "bandpass", 2500, 2, .25, .15); }
   else if (kind === "ring") { flNz(at, .08, "fx", "bandpass", 1200, 2, .12, .2); FLI.bell(r + 19, at + .12, .6, .08, "fx"); FLI.bell(r + 24, at + .2, .7, .07, "fx"); }
   else if (kind === "life") [0, third, 7, 12].forEach((d, j) => FLI.bell(r + 12 + d, at + j * .09, .7, .09, "fx"));
-  else if (kind === "crash") { [7, 6, 5].forEach((d, j) => FLI.brass(r + d - 12, at + .15 + j * .22, .18, .1, "fx")); }
+  else if (kind === "crash") { [7, 6, 5, 4].forEach((d, j) => FLI.brass(r + d - 12, at + .15 + j * .42, j === 3 ? 1.3 : .34, .1, "fx")); } // "wah wah wah waaah"
   else if (kind === "leg" || kind === "win") { const big = kind === "win";
     [[0, .0], [third, .12], [7, .24]].forEach(([d, s]) => FLI.brass(r + d, at + s, .14, .15, "fx"));
     [0, third, 7, 12].forEach(d => FLI.brass(r + d, at + .38, big ? 1.8 : 1.1, .11, "fx"));
@@ -1228,7 +1242,7 @@ window.addEventListener("DOMContentLoaded", function startCast() { try {
           const R = ROOMS[m.id]; if (m.tap && R && R.hot) { const h = R.hot.find(x => x.id === m.tap); if (h && h.sfx) play(h.sfx, .8); } } }
       else if (m.type === "flight") flightStart(m, now);
       else if (m.type === "steer") { if (FLIGHT) flWiggle(FLIGHT, +m.x || 0, now); if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, .5 + (+m.x || 0) * .5)); FLIGHT.ty = Math.max(-1, Math.min(1, +m.y || 0)); } }
-      else if (m.type === "glow") GLOW = m.i >= 0 ? { i: m.i, gold: !!m.gold } : null;
+      else if (m.type === "glow") { GLOW = m.i >= 0 ? { i: m.i, gold: !!m.gold } : null; if (GLOW) setTimeout(() => flPrepare(SEASON), 3000); } // ready before the flight
       else if (m.type === "flight_stop") { if (FLIGHT) flMusic(FLIGHT, false); FLIGHT = null; }
       else if (m.type === "msg") { MSG = { text: m.text, t: now }; play("chime", .8); }
       else if (m.type === "leaves") LEAVES = m.spots || [];

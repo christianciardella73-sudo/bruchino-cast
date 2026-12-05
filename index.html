@@ -44,11 +44,13 @@ const cv = document.getElementById("c"); let g = cv.getContext("2d", { alpha: fa
 // Prepared (offscreen) canvases are kept in memory, not on the graphics chip: on the NVIDIA Shield the chip-backed ones
 // came out empty, so nothing could be prepared and every frame was drawn from scratch (slow).
 const SOFT = { willReadFrequently: true };
-// older Chromecasts: no roundRect on paths
+// older Chromecasts: no roundRect on paths (polyfill: Path2D.prototype.roundRect is replaced only if missing)
 if (!Path2D.prototype.roundRect) Path2D.prototype.roundRect = function (x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r);
   this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
 };
+// …and none on the canvas either (Chrome 92: Mi Box)
+if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = Path2D.prototype.roundRect;
 let W = 1920, H = 1080, DATA = null, T0 = performance.now();
 // Chromecasts can report a 0×0 window at start-up: check the size every frame and fall back to 1080p
 function resize() {

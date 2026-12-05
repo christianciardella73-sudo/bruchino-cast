@@ -591,7 +591,7 @@ function flightStart(m, now) {
   FLIGHT = { b: m.b, leaf: !!m.leaf, txt: m.txt || {}, seed, seasons, leg: 0, season: seasons[0], legsWon: 0, lives: 3, lifeTaken: false, nc: 0, shield: 0, score: 0, legScore0: 0, combo: 0, boost: 0, pops: [], trail: [], stars: [], legHits: 0, legNectar: 0, legSeen: 0, music: 0, wind: 0,
     obs: c.obs, L: c.L, dist: 0, px: 0, tx: 0, ty: 0, alt: .6, vy: 0, bank: 0, slow: 0, shake: 0, hits: 0, nectar: 0, t0: now, last: now, end: 0, sent: false,
     dots: Array.from({ length: 70 }, () => ({ x: (r() - .5) * 14, z: r() * FL_FAR, c: Math.floor(r() * 4) })) };
-  play("chime", .8);
+  play("chime", .8); flPrepare(seasons[0]); // the music of the first season is ready by the end of the countdown
 }
 let FLTINT = null; // the grey butterfly coloured like the chosen one (only if its species has no illustration)
 /** The flying butterfly: its own illustrated species (golden if golden), as in the garden; the grey one tinted only as a fallback. */
@@ -682,16 +682,16 @@ let FLMIX = null, FLNOISE = null, FLOUT = null, FLBUS = {};
 function flMix() { if (FLMIX || !AC) return FLMIX; try {
   const comp = AC.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = .01; comp.release.value = .25; comp.connect(AC.destination);
   const out = AC.createGain(); out.gain.value = .85; out.connect(comp); FLOUT = out;
-  const rv = AC.createConvolver(), len = Math.floor(AC.sampleRate * 1.7), ir = AC.createBuffer(2, len, AC.sampleRate);
-  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.5); }
-  rv.buffer = ir; const rvg = AC.createGain(); rvg.gain.value = .3; rv.connect(rvg); rvg.connect(out);
+  const heavy = window.OfflineAudioContext && AC instanceof OfflineAudioContext, rv = heavy ? AC.createConvolver() : null, len = Math.floor(AC.sampleRate * 1.7), ir = rv ? AC.createBuffer(2, len, AC.sampleRate) : null;
+  if (rv) { for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.5); }
+  rv.buffer = ir; const rvg = AC.createGain(); rvg.gain.value = .3; rv.connect(rvg); rvg.connect(out); } // reverb only off-line
   const dl = AC.createDelay(1), fb = AC.createGain(), dlf = AC.createBiquadFilter(), dpan = AC.createStereoPanner(), dg = AC.createGain();
   dl.delayTime.value = .32; fb.gain.value = .3; dlf.type = "lowpass"; dlf.frequency.value = 3000; dpan.pan.value = .5; dg.gain.value = .5;
   dl.connect(dlf); dlf.connect(fb); fb.connect(dl); dlf.connect(dpan); dpan.connect(dg); dg.connect(out);
   const music = AC.createGain(); music.connect(out);
   const n = AC.sampleRate, nb = AC.createBuffer(1, n, n), nd = nb.getChannelData(0); for (let i = 0; i < n; i++) nd[i] = Math.random() * 2 - 1; FLNOISE = nb;
   const bus = (name, dest, pan, rev, echo) => { const gn = AC.createGain(), p = AC.createStereoPanner(); p.pan.value = pan; gn.connect(p); p.connect(dest);
-    if (rev) { const s = AC.createGain(); s.gain.value = rev; p.connect(s); s.connect(rv); } if (echo) { const s = AC.createGain(); s.gain.value = echo; p.connect(s); s.connect(dl); } FLBUS[name] = gn; };
+    if (rev && rv) { const s = AC.createGain(); s.gain.value = rev; p.connect(s); s.connect(rv); } if (echo) { const s = AC.createGain(); s.gain.value = echo; p.connect(s); s.connect(dl); } FLBUS[name] = gn; };
   bus("lead", music, .05, .45, .28); bus("harm", music, -.3, .5, .15); bus("arp", music, -.4, .35, .18); bus("comp", music, .4, .25, 0); bus("pad", music, 0, .6, 0);
   bus("bass", music, 0, .04, 0); bus("kick", music, 0, .03, 0); bus("snare", music, .08, .25, 0); bus("hat", music, .35, .08, 0); bus("perc", music, -.35, .15, 0);
   bus("fx", out, 0, .4, .2);
@@ -750,8 +750,6 @@ const FLD = {
   shaker(at, v) { flNz(at, v * .25, "perc", "bandpass", 6500, 1, .025, .012); },
   jingle(at, v) { flNz(at, v * .5, "perc", "bandpass", 9500, 5, .05); flNz(at + .016, v * .35, "perc", "bandpass", 7600, 5, .04); },
   cymbal(at, v) { flNz(at, v * .45, "hat", "highpass", 5200, .7, .45); } };
-let FLHUSHED = false;
-function flHush(at, up) { if (!FLMIX || FLHUSHED === !up) return; FLHUSHED = !up; const gp = FLMIX.gain; gp.cancelScheduledValues(at); gp.setValueAtTime(gp.value, at); gp.setTargetAtTime(up ? 1 : 0, at, up ? .03 : .15); }
 const flSong = F => FL_SONG[F.season] || FL_SONG.spring;
 /** One sixteenth of the band. Bars 0-1 intro (pad, arpeggio, shaker), then A (lead, bass, kick, hats), B (+ snare), A2 (+ harmony), B, A2… */
 function flBeat(F, song, P, p, i, at, s16) {
@@ -780,12 +778,35 @@ function flBeat(F, song, P, p, i, at, s16) {
     if (bi === 7 && k >= 12) FLD.snare(t, .1 + .05 * (k - 12)); // fill into the next section
     else if (kit.s[k] !== ".") FLD[kit.sn](t, (kit.s[k] === "x" ? .45 : .25) * (lvl === 1 ? .5 : 1)); }
   if (kit.sh && kit.sh[k] !== ".") FLD[kit.shk](t, (kit.sh[k] === "x" ? .5 : .3) * (lvl === 0 ? .7 : 1)); }
-function flMusic(F, playing, now) { if (!AC || !flMix()) return; if (now == null) now = AC.currentTime;
-  if (!playing) { if (F.music) { F.music = 0; flHush(now, false); } return; } if (AC.state === "suspended") AC.resume();
-  const song = flSong(F), P = flParse(song), p = Math.min(1, F.dist / F.L), s16 = 15 / (song.bpm * (1 + .1 * p));
-  if (!F.music || F.music < now - 1) { F.music = now + .06; F.step = 0; F.roll = 0; F.arpI = 0; flHush(now, true); }
-  while (F.music < now) { F.music += s16; F.step++; } // a long frame: skip, keep the beat
-  while (F.music < now + .35) { try { flBeat(F, song, P, p, F.step, F.music, s16); } catch (e) {} F.music += s16; F.step++; } }
+// The band is far too heavy to play live on a TV (hundreds of oscillators, filters, reverb → crackles and drop-outs) and even to
+// render there (about 25 s per season on a PC), so each season's piece is rendered beforehand with flRender (off-line, with the
+// reverb) and served as music/<season>.ogg (intro, A, B, A2; B+A2 loop) and music/<season>_roll.ogg (the drum roll before the arch):
+// the TV only decodes and plays one buffer. The current season is loaded at the start, the next one while this one plays.
+const FLBUF = {};
+const flLoop = season => { const s16 = 15 / (FL_SONG[season].bpm * 1.05); return [.05 + 10 * 16 * s16, .05 + 26 * 16 * s16]; };
+function flRender(season, bars, p0, p1, dur, sr) { const song = FL_SONG[season], P = flParse(song), s16 = 15 / (song.bpm * 1.05); sr = sr || 44100;
+  const len = dur || bars * 16 * s16 + 2.5, ctx = new OfflineAudioContext(2, Math.ceil(sr * len), sr), save = [AC, FLMIX, FLBUS, FLOUT];
+  AC = ctx; FLMIX = null; FLBUS = {};
+  try { flMix(); const F = { arpI: 0, roll: 0 }, n = Math.floor((dur ? dur - 1.5 : bars * 16 * s16) / s16);
+    for (let i = 0; i < n; i++) flBeat(F, song, P, p0 + (p1 - p0) * i / n, i, .05 + i * s16, s16); } catch (e) {}
+  [AC, FLMIX, FLBUS, FLOUT] = save; return ctx.startRendering(); }
+function flLoad(url) { return fetch(url).then(r => r.arrayBuffer()).then(a => new Promise((ok, ko) => AC.decodeAudioData(a, ok, ko))); }
+function flPrepare(season) { if (!season || FLBUF[season] || !AC) return; const e = FLBUF[season] = {};
+  flLoad("music/" + season + ".ogg").then(buf => { [e.ls, e.le] = flLoop(season); e.buf = buf; }, () => { delete FLBUF[season]; });
+  flLoad("music/" + season + "_roll.ogg").then(buf => { e.roll = buf; }, () => {}); }
+function flSrc(F, buf, loop, at, ls, le) { const s = AC.createBufferSource(), gn = AC.createGain(); s.buffer = buf; gn.gain.setValueAtTime(0, at); gn.gain.linearRampToValueAtTime(.9, at + .06);
+  if (loop) { s.loop = true; s.loopStart = ls; s.loopEnd = le; } s.connect(gn); gn.connect(AC.destination); s.start(at); F.src = { s, gn }; }
+function flStopSrc(F, now, fade) { if (!F.src) return; const { s, gn } = F.src; F.src = null; try { gn.gain.cancelScheduledValues(now); gn.gain.setValueAtTime(gn.gain.value, now);
+  gn.gain.setTargetAtTime(0, now, fade || .08); s.stop(now + (fade || .08) * 8); } catch (e) {} }
+function flMusic(F, playing) { if (!AC) return; const now = AC.currentTime;
+  if (!playing) { flStopSrc(F, now); F.mus = null; return; }
+  const e = FLBUF[F.season]; if (!e) flPrepare(F.season); if (!e || !e.buf) return;
+  if (AC.state === "suspended") AC.resume();
+  const next = F.seasons && F.seasons[F.leg + 1]; if (next) flPrepare(next);
+  Object.keys(FLBUF).forEach(k => { if (k !== F.season && k !== next) delete FLBUF[k]; }); // keep the memory small
+  const p = Math.min(1, F.dist / F.L);
+  if (p > .93) { if (F.mus !== "roll") { flStopSrc(F, now, .15); if (e.roll) flSrc(F, e.roll, false, now + .02); F.mus = "roll"; } return; }
+  if (F.mus !== F.season) { flStopSrc(F, now); flSrc(F, e.buf, true, now + .02, e.ls, e.le); F.mus = F.season; } }
 /** Musical effects in the key of the season: honey climbs a scale with the combo, shield, ring, life, crash, fanfares, countdown. */
 function flCue(kind, F, x, at) { if (!AC || !flMix()) return; try { if (AC.state === "suspended") AC.resume(); if (at == null) at = AC.currentTime + .01;
   const song = flSong(F), r = song.root + 12 - (song.root > 60 ? 12 : 0), minor = song.sc === "min", pent = minor ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9], third = minor ? 3 : 4;

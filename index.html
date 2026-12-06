@@ -1139,6 +1139,7 @@ function roomDraw(R, st, T, t, pet, pan) {
     else if (e.k === "glow") { const gr = g.createRadialGradient(e.x, e.y, 0, e.x, e.y, e.r); gr.addColorStop(0, e.f); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(e.x - e.r, e.y - e.r, e.r * 2, e.r * 2); }
     else if (e.k === "img") { const im = roomImg(e.src); if (im) g.drawImage(im, e.x, e.y, e.w, e.h); } // illustrated piece (img/<src>.webp)
     else if (e.k === "sky") roomSky(e, T);
+    else if (e.k === "land") roomLand(e);
     else if (e.k === "parts") roomParts(e, T);
     else if (e.k === "pet" && pet) larva(pet, e.x, e.y, e.z * .3, t, e.sleep && n(e.sleep) % 2 === 1);
     else if (e.k === "flock" && DATA) { const bs = DATA.butterflies.slice(-(e.n || 6));
@@ -1152,10 +1153,15 @@ function roomDraw(R, st, T, t, pet, pan) {
   // a soft pulsing ring where nothing was tapped yet, and a sparkle burst on every tap
   g.save(); g.setTransform(s, 0, 0, s, ox, oy);
   for (const h of R.hot) { const cx = h.x + h.w / 2, cy = h.y + h.h / 2, ag = age(h.id);
-    if (!st[h.id] && !h.quiet) { const p = (T * .8 + cx * .01) % 1; g.strokeStyle = `rgba(255,255,255,${.7 * (1 - p)})`; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, 20 + p * 40, 0, TAU); g.stroke(); }
+    if (!st[h.id] && !h.quiet) { const p = (T * .8 + cx * .01) % 1; g.strokeStyle = `rgba(255,255,255,${.45 * (1 - p)})`; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 18 + p * 34, 0, TAU); g.stroke(); }
     if (ag >= 0 && ag < .8) { for (let i = 0; i < 10; i++) { const an = i * TAU / 10, d = 30 + ag * 160; g.fillStyle = `rgba(255,236,140,${1 - ag / .8})`; star(cx + Math.cos(an) * d, cy + Math.sin(an) * d, 9 * (1 - ag)); } } }
   g.restore();
 }
+/** The garden's landscape for the season (g_land_*), as outdoors: mirrored tiles, top at e.y, e.h tall; below it the ground colour; evening = a blue veil. */
+function roomLand(e) { const im = roomImg("g_land_" + SEASON) || roomImg("r_meadow"); if (!im) return; const lw = e.h * im.width / im.height;
+  g.fillStyle = (e.fill && e.fill[SEASON]) || "#6DB33F"; g.fillRect(-2600, e.y + e.h - 2, 7000, 3000);
+  for (let k = Math.floor(-2600 / lw); k * lw < 4400; k++) { const x = k * lw; g.save(); if (k % 2) { g.translate(x + lw / 2, 0); g.scale(-1, 1); g.translate(-(x + lw / 2), 0); } g.drawImage(im, x, e.y, lw + 2, e.h); g.restore(); }
+  const d = new Date(), hr = d.getHours(); if (hr >= 20 || hr < 7) { const gr = g.createLinearGradient(0, e.y, 0, e.y + e.h); gr.addColorStop(0, "rgba(14,22,52,0)"); gr.addColorStop(.3, "rgba(14,22,52,.55)"); gr.addColorStop(1, "rgba(14,22,52,.55)"); g.fillStyle = gr; g.fillRect(-2600, e.y, 7000, 3000); } }
 function star(x, y, r) { g.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? r * .4 : r, a = k * Math.PI / 4; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.fill(); }
 function roomSky(e, T, s, ox, oy) {
   const d = new Date(), h = d.getHours() + d.getMinutes() / 60, night = h >= 20 || h < 7, c = night ? ["#0B1630", "#2E2560"] : skyFor(h);

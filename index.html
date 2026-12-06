@@ -940,7 +940,15 @@ function flightDraw(t) {
       else { const x = fx * W + Math.sin(t * .7 + k) * W * .03, y = H * (.3 + fy * .6) + Math.cos(t * .9 + k) * H * .03; g.globalAlpha = .5 + .5 * Math.sin(t * 3 + k); g.fillStyle = "#FFF59D"; g.beginPath(); g.arc(x, y, H * .005, 0, TAU); g.fill(); } }
     g.restore(); }
   // the butterfly, from behind, low in the middle: leans into the turns, shakes after a hit
-  const me = proj(F.px, F.alt, FL_BZ), bx = Math.max(W * .1, Math.min(W * .9, me.x + F.bank * W * .03)), by = Math.max(H * .11, Math.min(H * .86, me.y)) + Math.sin(t * 2.4) * H * .025, flap = Math.sin(t * 9);
+  // the ring's boost: 0..1, in fast, out over the last third of a second
+  const bk = F.boost > t && !F.end ? Math.max(0, Math.min(1, (F.boost - t) / .35, (t - F.boost + 1.6) / .12)) : 0;
+  const me = proj(F.px, F.alt, FL_BZ), bx = Math.max(W * .1, Math.min(W * .9, me.x + F.bank * W * .03)), by = Math.max(H * .11, Math.min(H * .86, me.y)) + Math.sin(t * 2.4) * H * .025 * (1 - bk * .7) - bk * H * .035, flap = Math.sin(t * (9 + bk * 6));
+  if (bk > 0) { // rushing air: golden-green glow at the edges and streaks flying past the butterfly
+    g.save(); const vg = g.createRadialGradient(W / 2, H * .45, H * .35, W / 2, H * .45, W * .7); vg.addColorStop(0, "rgba(185,246,202,0)"); vg.addColorStop(1, `rgba(255,213,79,${.38 * bk})`); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    g.lineCap = "round"; for (let k = 0; k < 14; k++) { const an = k * TAU / 14 + k * .37, ph = (t * 3.2 + k * .29) % 1, r0 = H * (.07 + ph * .5), r1 = r0 + H * (.05 + ph * .12);
+      g.strokeStyle = k % 2 ? `rgba(255,193,7,${(1 - ph) * .8 * bk})` : `rgba(102,187,106,${(1 - ph) * .7 * bk})`; g.lineWidth = H * .005 * (1 + ph * 2); g.beginPath();
+      g.moveTo(bx + Math.cos(an) * r0 * 1.5, by - H * .04 + Math.sin(an) * r0); g.lineTo(bx + Math.cos(an) * r1 * 1.5, by - H * .04 + Math.sin(an) * r1); g.stroke(); }
+    g.restore(); }
   const bim = flTint(F.b);
   // a trail of sparkles behind it (golden with the boost)
   if (go && !F.end) F.trail.push({ x: bx, y: by + H * .03, t }); F.trail = F.trail.filter(q => t - q.t < .6);
@@ -949,10 +957,12 @@ function flightDraw(t) {
     // its shadow on the meadow: further below and fainter the higher it flies
     const sy = Math.min(H * .6, proj(F.px, 0, FL_BZ).y - by); g.save(); g.rotate(-F.bank * .5); g.globalAlpha = .28 / (1 + F.alt * 2); g.fillStyle = "#000";
     g.beginPath(); g.ellipse(0, sy, w * .25 / (1 + F.alt), h * .05 / (1 + F.alt), 0, 0, TAU); g.fill(); g.restore();
-    g.rotate(-Math.max(-.25, Math.min(.25, F.vy * .12))); const own = !!SPR["b_" + F.b.s]; g.scale(1, own ? Math.max(.78, Math.min(.98, .88 - F.vy * .06)) : Math.max(.45, Math.min(.8, .62 - F.vy * .1))); if (own) g.scale(.8, .8); // nose up when climbing, down when diving // seen from behind and above: the body leans forward, head towards the horizon
+    g.rotate(-Math.max(-.25, Math.min(.25, F.vy * .12))); const own = !!SPR["b_" + F.b.s]; g.scale(1, own ? Math.max(.78, Math.min(.98, .88 - F.vy * .06)) : Math.max(.45, Math.min(.8, .62 - F.vy * .1))); if (own) g.scale(.8, .8); if (bk > 0) g.scale(1 - bk * .08, 1 - bk * .3); // forward lean with the boost: head toward the horizon // nose up when climbing, down when diving // seen from behind and above: the body leans forward, head towards the horizon
     // each wing rotates around the body: up and down, as seen from behind
     // wings beat: the whole butterfly narrows and opens (no split in the middle)
-    g.scale(.55 + .45 * Math.abs(Math.cos(t * 9)), 1); g.drawImage(bim, -w / 2, -h / 2, w, h);
+    g.scale(.55 + .45 * Math.abs(Math.cos(t * 9)), 1);
+    if (bk > 0) for (let j = 2; j >= 1; j--) { g.save(); g.globalAlpha = bk * (.3 - j * .1); g.drawImage(bim, -w / 2, -h / 2 + h * .28 * j, w, h); g.restore(); } // speed ghosts left behind
+    g.drawImage(bim, -w / 2, -h / 2, w, h);
     g.restore(); }
   else butterfly(F.b, .55 + .45 * Math.abs(flap), bx, by, H * .14, t);
   if (ca >= 0) { // the crash: a flash, bits of the obstacle flying off, little stars circling the dizzy butterfly
@@ -987,6 +997,8 @@ function flightDraw(t) {
   if (SPR.fl_leaf && F.leaf) { const lh = H * .07, lw = lh * SPR.fl_leaf.width / SPR.fl_leaf.height; g.drawImage(SPR.fl_leaf, px0 + pw + H * .015, py + H * .011 - lh / 2, lw, lh); }
   for (let i = 0; i < Math.max(3, F.lives); i++) { const left = i < F.lives, bh = H * .05, x = W * .97 - (i + 1) * bh * 1.2; // lives
     g.save(); g.globalAlpha = left ? 1 : .25; if (bim) g.drawImage(bim, x, H * .035, bh * bim.width / bim.height, bh); g.restore(); }
+  if (bk > 0) { const a = t - (F.boost - 1.6), pop = 1 + Math.max(0, .35 - a) * 1.2; g.save(); g.globalAlpha = bk;
+    flText("›››  TURBO  ›››", W / 2, H * .26 + Math.sin(t * 18) * H * .004, H * .075 * pop, "#B9F6CA"); g.restore(); }
   // season leg: 1/4…
   flText((F.leg + 1) + "/4", W / 2, H * .12, H * .035, "#fff");
   if (F.pause) { const a = t - F.pause.t, tr = F.pause.leaf && F.leaf ? SPR.fl_leaf : SPR.fl_arch; g.save(); g.globalAlpha = Math.min(1, a / .4, (4 - a) / .4);

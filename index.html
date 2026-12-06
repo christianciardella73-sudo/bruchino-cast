@@ -1114,7 +1114,7 @@ function roomDraw(R, st, T, t, pet, pan) {
     if (e.k === "dim") { g.fillStyle = `rgba(20,22,60,${e.al})`; g.fillRect(0, 0, W, H); continue; }
     if (e.k === "sky" && e.full) { roomSky(e, T, s, ox, oy); continue; }
     g.save(); g.setTransform(s, 0, 0, s, ox, oy); g.globalAlpha *= e.al == null ? 1 : e.al;
-    const a = e.a; if (a) { const w = Math.sin(T * (a.s || 1) + (a.ph || 0)), ex = e.x != null ? e.x : 500, ey = e.y != null ? e.y : 500;
+    const a = e.a; if (a) { const w = Math.sin(T * (a.s || 1) + (a.ph || 0)), ex = (e.x != null ? e.x : 500) + (e.k === "img" ? e.w / 2 : 0), ey = (e.y != null ? e.y : 500) + (e.k === "img" ? e.h / 2 : 0);
       if (a.t === "sway") { g.translate(a.x, a.y); g.rotate(a.a * w * Math.PI / 180); g.translate(-a.x, -a.y); }
       else if (a.t === "bob") g.translate(0, a.a * w);
       else if (a.t === "swim") { g.translate(a.a * w, Math.sin(T * (a.s || 1) * 2.3 + (a.ph || 0)) * (a.b || 0));
@@ -1126,7 +1126,7 @@ function roomDraw(R, st, T, t, pet, pan) {
         g.translate(a.x, a.y); g.rotate(amp * Math.sin(Math.max(0, ag) * (a.s || 2.2)) * Math.PI / 180); g.translate(-a.x, -a.y); } }
     if (e.come) { const ag = age(e.come), h = hot[e.come];
       const w = h && ag >= 0 && ag < 8 ? ease(ag / 1.2) * (1 - ease((ag - 6) / 2)) : 0;
-      if (w > 0) g.translate((h.x + h.w / 2 - e.x + Math.cos(T * 2 + e.x) * 40) * w * .85, (h.y + h.h / 2 - e.y + Math.sin(T * 2.4 + e.x) * 25) * w * .85); }
+      if (w > 0) { const cx = e.x + (e.k === "img" ? e.w / 2 : 0), cy = e.y + (e.k === "img" ? e.h / 2 : 0); g.translate((h.x + h.w / 2 - cx + Math.cos(T * 2 + e.x) * 40) * w * .85, (h.y + h.h / 2 - cy + Math.sin(T * 2.4 + e.x) * 25) * w * .85); } }
     if (e.pop && age(e.pop) >= 0 && age(e.pop) < .5) { const h = hot[e.pop], cx = h.x + h.w / 2, cy = h.y + h.h / 2, k = back(age(e.pop) / .5);
       g.translate(cx, cy); g.scale(k, k); g.translate(-cx, -cy); }
     const fill = e.sh ? grad(e.sh[0], e.sh[1], e.f) : e.f, lw = e.sw || 4;

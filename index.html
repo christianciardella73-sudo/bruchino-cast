@@ -11,7 +11,7 @@
   var STAT = { err: "", frames: 0, data: 0 };
   window.onerror = function (msg, src, line) { STAT.err = msg + " @" + line; };
   setInterval(function () {
-    var el = document.getElementById("st"); if (!el || (!STAT.err && !/[?&]pc=1/.test(location.search))) { if (el) el.textContent = ""; return; } // PC: always (no debugger there) // first 30 s, then only on errors
+    var el = document.getElementById("st"); if (!el || !STAT.err) { if (el) el.textContent = ""; return; } // PC: always (no debugger there) // first 30 s, then only on errors
     el.textContent = "v6 cache " + (STAT.cache || "?") + " " + navigator.userAgent.slice(-70) + " · " + window.innerWidth + "x" + window.innerHeight + " dpr " + (window.devicePixelRatio || 1) +
       " · frames " + STAT.frames + " · data " + STAT.data + " · canvas " + (STAT.cv || "?") + " · px " + (STAT.px || "?") + (STAT.err ? " · ERR " + STAT.err : "");
   }, 1000);
@@ -1278,6 +1278,7 @@ function onMsg(m) { const now = (performance.now() - T0) / 1000; STAT.data++;
 }
 // ---------- Google Play Games on PC: the app opens this page in a WebView (?pc=1) and the mouse steers ----------
 const PC = /[?&]pc=1/.test(location.search);
+window.pcSteer = (x, y) => { if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, x)); FLIGHT.ty = Math.max(-1, Math.min(1, 1 - 2 * y)); } }; // from the app: mouse hover (fractions of the window)
 window.bruchinoMsg = j => { try { onMsg(typeof j === "string" ? JSON.parse(j) : j); } catch (err) { showErr(err); } };
 if (PC) {
   const steer = (cx, cy) => { if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, cx / innerWidth)); FLIGHT.ty = Math.max(-1, Math.min(1, 1 - 2 * cy / innerHeight)); } };

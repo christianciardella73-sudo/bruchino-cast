@@ -1284,6 +1284,11 @@ if (PC) {
   const steer = (cx, cy) => { if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, cx / innerWidth)); FLIGHT.ty = Math.max(-1, Math.min(1, 1 - 2 * cy / innerHeight)); } };
   addEventListener("mousemove", e => steer(e.clientX, e.clientY));
   addEventListener("pointermove", e => steer(e.clientX, e.clientY));
+  const KEY = {}; let kx = .5, ky = .5; // arrows / WASD: held keys move the butterfly smoothly
+  addEventListener("keydown", e => { KEY[e.key.toLowerCase()] = 1; if (e.key.startsWith("Arrow")) e.preventDefault(); });
+  addEventListener("keyup", e => { KEY[e.key.toLowerCase()] = 0; });
+  setInterval(() => { const dx = (KEY.arrowright || KEY.d ? 1 : 0) - (KEY.arrowleft || KEY.a ? 1 : 0), dy = (KEY.arrowdown || KEY.s ? 1 : 0) - (KEY.arrowup || KEY.w ? 1 : 0);
+    if (dx || dy) { kx = Math.max(0, Math.min(1, kx + dx * .025)); ky = Math.max(0, Math.min(1, ky + dy * .025)); pcSteer(kx, ky); } }, 16);
   addEventListener("pointerdown", () => { try { AC && AC.state === "suspended" && AC.resume(); } catch (e) {} });
   SEASON = season(new Date().getMonth() + 1); // the garden is never drawn before the flight here: set today's season first (music, sky)
   setTimeout(() => { try { flPrepare(SEASON); } catch (e) {} }, 500);

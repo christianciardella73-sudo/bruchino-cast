@@ -530,7 +530,7 @@ function frame(now) {
     // the HTML splash stays at least 1.5 s and until the phone has sent the garden, then a 1.2 s cross-fade
     const fade = GOT ? Math.min(1, Math.max(0, (t - Math.max(1.5, GOT)) / 1.2)) : 0;
     if (fade > 0) draw(now);
-    if (fade > 0) { g.save(); g.font = "600 14px sans-serif"; g.fillStyle = "rgba(255,255,255,.8)"; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillText(FPS + " fps" + (CACHE_OK ? "" : " ·"), W - 14, H - 12); g.restore(); } // temporary: frame rate check
+    if (fade > 0 && !PC) { g.save(); g.font = "600 14px sans-serif"; g.fillStyle = "rgba(255,255,255,.8)"; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillText(FPS + " fps" + (CACHE_OK ? "" : " ·"), W - 14, H - 12); g.restore(); } // temporary: frame rate check
     const sp = document.getElementById("splash"); if (sp && fade > 0) { sp.style.opacity = String(1 - fade); if (fade >= 1) sp.remove(); }
     if (ROOM || ROOMCLOSE) { const R = ROOMS[(ROOM || ROOMCLOSE).id];
       if (R && R !== "loading") { const k = ROOM ? Math.min(1, (t - ROOM.open) / .6) : 1 - Math.min(1, (t - ROOMCLOSE.t) / .5);
@@ -562,7 +562,7 @@ let FLIGHT = null, CCTX = null, GLOW = null; // GLOW: today's flight butterfly i
 /** The obstacle picture for the season of this leg (snowman in winter, pumpkin in autumn…), else the spring one. */
 function flSpr(k, ss) { return SPR["fl_" + k + "_" + ss] || SPR["fl_" + (k === "special" ? "grass" : k)]; }
 const FLBG = {}; function flBg() { const n = "fl_bg_" + (FLIGHT ? FLIGHT.season : SEASON); if (!FLBG[n]) { FLBG[n] = new Image(); FLBG[n].src = "img/" + n + ".webp"; } const im = FLBG[n]; return im.complete && im.naturalWidth ? im : null; }
-function toPhone(m) { try { CCTX && CCTX.getSenders().forEach(s => CCTX.sendCustomMessage(NS, s.id, m)); } catch (e) {} }
+function toPhone(m) { try { window.BruchinoPc && window.BruchinoPc.post(JSON.stringify(m)); } catch (e) {} try { CCTX && CCTX.getSenders().forEach(s => CCTX.sendCustomMessage(NS, s.id, m)); } catch (e) {} }
 // obstacle kinds: sprite, half width, bottom and top (world units; the butterfly flies between .1 and 1): low ones can be
 // jumped over, the branch hangs high (pass under it), the web is tall (go round it)
 const FLK = { log: ["fl_log", .42, 0, .36], branch: ["fl_branch", .42, .55, 1.15], web: ["fl_web", .34, 0, .8], mushroom: ["fl_mushroom", .30, 0, .5], rock: ["fl_rock", .32, 0, .34], special: ["fl_grass", .32, 0, .52] }; // special: tall grass, sunflower, pumpkin, snowman by season
@@ -1253,18 +1253,13 @@ function draw(now) {
 }
 requestAnimationFrame(frame);
 
-// ---------- Cast (the framework is loaded with defer: start once it is there) ----------
-window.addEventListener("DOMContentLoaded", function startCast() { try {
-  const ctx = cast.framework.CastReceiverContext.getInstance(); CCTX = ctx;
-  ctx.addCustomMessageListener(NS, e => {
-    try {
-      STAT.data++; const m = typeof e.data === "string" ? JSON.parse(e.data) : e.data, now = (performance.now() - T0) / 1000;
+function onMsg(m) { const now = (performance.now() - T0) / 1000; STAT.data++;
       if (m.type === "nectar") { NECTAR = { x: m.x, d: m.d, t0: m.t0 != null ? m.t0 : flightT() }; play("chime", .8); } // a tap on the meadow (flight clock, as on the phone)
       else if (m.type === "room") { // a decoration's little scene, driven by the phone
         if (!m.id) { if (ROOM) ROOMCLOSE = { id: ROOM.id, st: ROOM.st, t: now }; ROOM = null; }
         else { loadRoom(m.id); ROOM = { id: m.id, st: m.st || {}, open: ROOM && ROOM.id === m.id ? ROOM.open : now };
           const R = ROOMS[m.id]; if (m.tap && R && R.hot) { const h = R.hot.find(x => x.id === m.tap); if (h && h.sfx) play(h.sfx, .8); } } }
-      else if (m.type === "flight") flightStart(m, now);
+      else if (m.type === "flight") { if (!GOT) GOT = now; flightStart(m, now); }
       else if (m.type === "steer") { if (FLIGHT) flWiggle(FLIGHT, +m.x || 0, now); if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, .5 + (+m.x || 0) * .5)); FLIGHT.ty = Math.max(-1, Math.min(1, +m.y || 0)); } }
       else if (m.type === "glow") { GLOW = m.i >= 0 ? { i: m.i, gold: !!m.gold } : null; if (GLOW) setTimeout(() => flPrepare(SEASON), 3000); } // ready before the flight
       else if (m.type === "flight_stop") { if (FLIGHT) flMusic(FLIGHT, false); FLIGHT = null; }
@@ -1276,6 +1271,22 @@ window.addEventListener("DOMContentLoaded", function startCast() { try {
       else if (m.type === "birth") { BIRTH = { b: m.b, t: now }; // the cocoon beats, cracks open, the butterfly lands
         [[.6, "heart", .5], [1.3, "heart", .6], [1.9, "heart", .7], [2.3, "crack", 1], [5.8, "chime", 1]].forEach(([s, k, v]) => setTimeout(() => play(k, v), s * 1000)); }                  // relive a birth from the album
       else { DATA = m; if (!GOT) GOT = now; }
+}
+// ---------- Google Play Games on PC: the app opens this page in a WebView (?pc=1) and the mouse steers ----------
+const PC = /[?&]pc=1/.test(location.search);
+window.bruchinoMsg = j => { try { onMsg(typeof j === "string" ? JSON.parse(j) : j); } catch (err) { showErr(err); } };
+if (PC) {
+  const steer = (cx, cy) => { if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, cx / innerWidth)); FLIGHT.ty = Math.max(-1, Math.min(1, 1 - 2 * cy / innerHeight)); } };
+  addEventListener("mousemove", e => steer(e.clientX, e.clientY));
+  addEventListener("pointermove", e => steer(e.clientX, e.clientY));
+  addEventListener("pointerdown", () => { try { AC && AC.state === "suspended" && AC.resume(); } catch (e) {} });
+  setTimeout(() => { try { flPrepare(SEASON); } catch (e) {} }, 500);
+}
+// ---------- Cast (the framework is loaded with defer: start once it is there) ----------
+window.addEventListener("DOMContentLoaded", function startCast() { try {
+  const ctx = cast.framework.CastReceiverContext.getInstance(); CCTX = ctx;
+  ctx.addCustomMessageListener(NS, e => {
+    try { onMsg(typeof e.data === "string" ? JSON.parse(e.data) : e.data);
     } catch (err) { showErr(err); }
   });
   const opts = new cast.framework.CastReceiverOptions(); opts.disableIdleTimeout = true; opts.skipPlayersLoad = true;

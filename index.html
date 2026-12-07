@@ -1282,6 +1282,7 @@ if (PC) {
   addEventListener("mousemove", e => steer(e.clientX, e.clientY));
   addEventListener("pointermove", e => steer(e.clientX, e.clientY));
   addEventListener("pointerdown", () => { try { AC && AC.state === "suspended" && AC.resume(); } catch (e) {} });
+  SEASON = season(new Date().getMonth() + 1); // the garden is never drawn before the flight here: set today's season first (music, sky)
   setTimeout(() => { try { flPrepare(SEASON); } catch (e) {} }, 500);
 }
 // ---------- Cast (the framework is loaded with defer: start once it is there) ----------

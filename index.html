@@ -36,7 +36,8 @@
 <canvas id="c"></canvas>
 <div id="err"></div>
 <div id="st"></div>
-<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js" defer></script>
+<script>// the Cast framework only on a TV: in the PC app's WebView (?pc=1) it is not a receiver and covers the page
+if (!/[?&]pc=1/.test(location.search)) document.write('<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js" defer><\/script>');</script>
 <script>
 "use strict";
 const NS = "urn:x-cast:cloud.shazam.bruchino";
@@ -1284,7 +1285,7 @@ if (PC) {
   setTimeout(() => { try { flPrepare(SEASON); } catch (e) {} }, 500);
 }
 // ---------- Cast (the framework is loaded with defer: start once it is there) ----------
-window.addEventListener("DOMContentLoaded", function startCast() { try {
+window.addEventListener("DOMContentLoaded", function startCast() { if (PC) return; try {
   const ctx = cast.framework.CastReceiverContext.getInstance(); CCTX = ctx;
   ctx.addCustomMessageListener(NS, e => {
     try { onMsg(typeof e.data === "string" ? JSON.parse(e.data) : e.data);

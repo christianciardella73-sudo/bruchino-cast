@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bruchino TV</title>
+<style>body{font-family:sans-serif;background:#f4f9ec;color:#2e5e1e;text-align:center;padding:40px 20px}a{display:inline-block;margin:14px;padding:16px 26px;border-radius:30px;background:#5aa02c;color:#fff;text-decoration:none;font-size:20px}</style></head>
+<body><h1>🦋 Bruchino</h1><p id="t">📺</p>
+<a id="go" href="#">📺 Bruchino</a><br><a style="background:#e88a1a" href="https://play.google.com/store/apps/details?id=cloud.shazam.bruchino">Google Play</a>
+<script>
+// QR of the Bruchino Android TV app: opens the phone app (or Google Play if it is not installed)
+var c = location.hash.slice(1);
+var u = "intent://tv?c=" + encodeURIComponent(c) + "#Intent;scheme=bruchino;package=cloud.shazam.bruchino;end";
+document.getElementById("go").href = u;
+if (c) location.href = u;
+</script></body></html>

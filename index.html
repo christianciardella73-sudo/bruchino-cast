@@ -42,7 +42,7 @@ if (!/[?&]pc=1/.test(location.search)) document.write('<script src="https://www.
 "use strict";
 const NS = "urn:x-cast:cloud.shazam.bruchino";
 const cv = document.getElementById("c"); // PC (Play Games WebView): a GPU canvas was drawn but never shown (dark screen with music) -> CPU canvas, like the Shield caches
-let g = cv.getContext("2d", /[?&]pc=1/.test(location.search) ? { alpha: false, willReadFrequently: true } : { alpha: false });
+let g = cv.getContext("2d", /[?&]pc=1/.test(location.search) && !/[?&]tv=1/.test(location.search) ? { alpha: false, willReadFrequently: true } : { alpha: false });
 // Prepared (offscreen) canvases are kept in memory, not on the graphics chip: on the NVIDIA Shield the chip-backed ones
 // came out empty, so nothing could be prepared and every frame was drawn from scratch (slow).
 const SOFT = { willReadFrequently: true };

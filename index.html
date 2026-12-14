@@ -557,7 +557,7 @@ const ACC = { a_hat_straw: ["h", 2.1, 0, -.55], a_hat_wizard: ["h", 1.75, .05, -
   a_glasses_leaf: ["e", 1.7, 0, -.17], a_glasses_swirl: ["e", 1.6, 0, -.15], a_glasses_goggles: ["e", 1.7, 0, -.15], a_glasses_pink: ["e", 1.5, 0, -.15],
   a_neck_scarf: ["n", 1.69, -.05, .5], a_neck_bowtie: ["n", 1.30, 0, .5], a_neck_lei: ["n", 1.95, 0, .5], a_neck_bandana: ["n", 1.69, 0, .5], a_neck_medal: ["n", 1.43, 0, .5],
   a_neck_pearls: ["n", 1.82, 0, .5], a_neck_tie: ["n", 0.78, 0, .5], a_neck_collar: ["n", 1.82, 0, .5], a_neck_cape: ["n", 2.21, 0, .5], a_neck_scarf_blue: ["n", 1.82, 0, .5] };
-const NECK_LIFT = .75, NECK_MAX_H = 1.7;
+const NECK_LIFT = .3, NECK_MAX_H = 1.7;
 function accDraw(id, a, cx, cy, rr) { const im = roomImg(id); if (!im) return; let w = rr * a[1], h = w * im.height / im.width;
   if (a[0] === "n" && h > rr * NECK_MAX_H) { h = rr * NECK_MAX_H; w = h * im.width / im.height; }
   const x = cx + a[2] * rr, y = cy + a[3] * rr, top = a[0] === "h" ? y - h : a[0] === "e" ? y - h / 2 : y; g.drawImage(im, x - w / 2, top, w, h); }

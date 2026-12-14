@@ -359,13 +359,13 @@ function deco(id, x, y, u, t, ss, busy, pet) {
       const sg = new Path2D(); sg.roundRect(x + u * .15, y - u * .56, u * .6, u * .26, u * .05); shp(sg, "#E0A85C", y - u * .56, y - u * .3);
       g.fillStyle = "rgba(74,44,20,.92)"; g.fillText("Lumi", x + u * .45, y - u * .375); }
     if (NIGHTD) glow(x - u * .48, y - u * .85, u * .35, .5);
-    if (J >= 0 && J <= 4.5) for (let k = 0; k < 4; k++) { const q = J - 2.5 - k * .25; if (q >= 0 && q <= 1.6) heart(x + u * (SNAIL_REST + (k - 1.5) * .25), y - u * .9 - q * u * .9, u * .13, `rgba(102,187,106,${1 - q / 1.6})`); }
     // Lumi crawls in her free stretch of meadow (same path as Garden.kt), with a shiny trail
     const me = DECOS.find(o => o.id === "snail"); if (me) { const [l, r] = snailRange(me, DECOS), sx = snailAt(t, l, r), rx = x + u * SNAIL_REST, gy = y + u * .12;
       g.strokeStyle = "rgba(227,242,253,.45)"; g.lineWidth = u * .07; g.lineCap = "round"; g.beginPath(); for (let k = 0; k <= 12; k++) { const px = rx + snailAt(t - k * .6, l, r)[0]; k ? g.lineTo(px, gy - u * .02) : g.moveTo(px, gy - u * .02); } g.stroke();
       for (let k = 0; k < 3; k++) { const tw = (Math.sin(t * 4 + k * 2) + 1) / 2; g.fillStyle = `rgba(255,255,255,${.7 * tw})`; g.beginPath(); g.arc(rx + snailAt(t - (2 + k * 3) * .6, l, r)[0], gy - u * .02, u * .025, 0, TAU); g.fill(); }
       const hide = J >= 0 && J <= 2.6 ? ease(J / .25) * (1 - ease((J - 2.2) / .4)) : 0;
-      snail(rx + sx[0], gy, u * .24, t, sx[2] && hide === 0, sx[1], hide); }
+      snail(rx + sx[0], gy, u * .24, t, sx[2] && hide === 0, sx[1], hide);
+      if (J >= 0 && J <= 4.5) for (let k = 0; k < 4; k++) { const q = J - 2.5 - k * .25; if (q >= 0 && q <= 1.6) heart(rx + sx[0] + u * (k - 1.5) * .25, y - u * .9 - q * u * .9, u * .13, `rgba(102,187,106,${1 - q / 1.6})`); } } // tapped: hearts once she peeks out
   } else if (id === "bee") { // Bea's hive: a skep of straw rings on a wooden post, with a door and a honey drip
     if (!spr("f_hive", x, y, u * 2.15)) {
     rect(x - u * .07, y - u * 1.05, u * .14, u * 1.05, "#8D6E63", u * .04);
@@ -410,10 +410,10 @@ function snailAt(ft, left, right) { const c = ((ft % 80) + 80) % 80, go = (a, b,
   if (c < 65) return [-left, c < 63, false]; return [go(-left, 0, (c - 65) / 15), false, true]; }
 function snail(x, y, r, t, crawl, left, hide) {
   if (NIGHTD) { const gl = g.createRadialGradient(x, y - r * 1.3, 0, x, y - r * 1.3, r * 2.6); gl.addColorStop(0, "rgba(185,246,202,.5)"); gl.addColorStop(1, "rgba(185,246,202,0)"); g.fillStyle = gl; g.beginPath(); g.arc(x, y - r * 1.3, r * 2.6, 0, TAU); g.fill(); }
-  if (hide > .5 && spr("f_snail_shell", x, y, r * 3.2, false, left, Math.sin(t * 9) * .05)) return; // same canvas as the crawl frames
-  const fr = crawl ? [0, 1, 2, 1][Math.floor(t * 4) % 4] : 0, sq = 1 - .12 * hide; // crawl: head stretches out and back
+  if (hide > .5 && spr("f_snail_shell", x, y, r * 3.45, false, left, Math.sin(t * 9) * .05)) return; // same canvas as the crawl frames
+  const fr = crawl ? Math.floor(t * 1.6) % 2 : 1, sq = 1 - .12 * hide; // crawl: stretched and upright pose in turn
   g.save(); g.translate(x, y); g.scale(sq, sq); g.translate(-x, -y);
-  if (!spr("f_snail_w" + fr, x, y, r * 3.2, false, left, hide > 0 ? Math.sin(t * 30) * .07 * hide : 0)) {
+  if (!spr("f_snail_w" + fr, x, y, r * 3.45, false, left, hide > 0 ? Math.sin(t * 30) * .07 * hide : 0)) {
     const st = crawl ? 1 + .06 * Math.sin(t * 3) : 1;
     g.translate(x, y); g.scale(left ? -st : st, 2 - st);
     const b = new Path2D(); b.moveTo(-r * 1.3, 0); b.quadraticCurveTo(0, -r * .5, r * 1.05, -r * .6); b.quadraticCurveTo(r * 1.45, -r * 1.4, r, -r * 1.6); b.quadraticCurveTo(r * .5, -r * 1.2, r * .6, -r * .4); b.quadraticCurveTo(0, -r * .25, -r * 1.3, 0); b.closePath();
@@ -441,7 +441,7 @@ function tinted(im, key, filter) { if (!CACHE_OK) return im; let c = TINT[key]; 
   TINT[key] = im; c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const x = c.getContext("2d", SOFT); x.drawImage(im, 0, 0, c.width, c.height); x.globalCompositeOperation = "source-atop"; x.fillStyle = filter; x.fillRect(0, 0, c.width, c.height); asImage(c, i => TINT[key] = i); return im; } // no ctx.filter: old Cast browsers choke on it
 const RIMG = {}; // room pictures, loaded when a room first needs them
 function roomImg(n) { let im = RIMG[n]; if (!im) { im = RIMG[n] = new Image(); im.src = "img/" + n + ".webp"; } return im.complete && im.naturalWidth ? im : null; }
-const SPR = {}; ["f_anthill", "f_ant", "f_ladybug", "f_leaf", "f_bee", "f_hive", "f_snail_w0", "f_snail_w1", "f_snail_w2", "f_snail_shell", "f_snail_home", "d_perch", "d_house", "d_mushroom", "d_swing", "d_fountain", "d_tree", "d_arch", "d_pond", "f_ant2", "f_antw0", "f_antw1", "f_antw2", "f_antw3", "f_lady_f1", "f_lady_f2", "f_bee2", "d_tree_spring", "d_tree_autumn", "d_tree_winter", "g_land_spring", "g_land_summer", "g_land_autumn", "g_land_winter", "g_cloud0", "g_cloud1", "g_cloud2", "p_egg", "p_cocoon", "p_twig", "p_cocoon_body", "g_nectar", "b_0", "b_1", "b_2", "b_3", "b_4", "b_5", "b_6", "b_7", "b_8", "b_9", "b_10", "b_11", "b_12", "b_13", "b_14", "b_15"].forEach(n => { const im = new Image(); im.onload = () => SPR[n] = im; im.src = "img/" + n + ".webp"; });
+const SPR = {}; ["f_anthill", "f_ant", "f_ladybug", "f_leaf", "f_bee", "f_hive", "f_snail_w0", "f_snail_w1", "f_snail_shell", "f_snail_home", "d_perch", "d_house", "d_mushroom", "d_swing", "d_fountain", "d_tree", "d_arch", "d_pond", "f_ant2", "f_antw0", "f_antw1", "f_antw2", "f_antw3", "f_lady_f1", "f_lady_f2", "f_bee2", "d_tree_spring", "d_tree_autumn", "d_tree_winter", "g_land_spring", "g_land_summer", "g_land_autumn", "g_land_winter", "g_cloud0", "g_cloud1", "g_cloud2", "p_egg", "p_cocoon", "p_twig", "p_cocoon_body", "g_nectar", "b_0", "b_1", "b_2", "b_3", "b_4", "b_5", "b_6", "b_7", "b_8", "b_9", "b_10", "b_11", "b_12", "b_13", "b_14", "b_15"].forEach(n => { const im = new Image(); im.onload = () => SPR[n] = im; im.src = "img/" + n + ".webp"; });
 // illustrated sprite (same files as the app), standing on (x, y) or centred; false while not loaded
 // NVIDIA Shield (Tegra): shows black with offscreen canvases; it reports the same browser as other Android TV boxes, so the graphics chip tells them apart
 let SEASON = "summer"; const LITE = window.LITE = false, GPU = ""; // no per-device modes: everything drawn on screen is a plain image // NVIDIA Shield: no offscreen canvases (it showed black)

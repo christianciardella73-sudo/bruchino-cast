@@ -348,19 +348,17 @@ function deco(id, x, y, u, t, ss, busy, pet) {
     if (J >= 0 && J <= 3) { const a = J / 3 * TAU; lx2 = x + Math.sin(a) * u * .9; ly2 = y - u * 1.05 - (1 - Math.cos(a)) * u * .6; fly = 1;
       for (let k = 0; k < 8; k++) { g.fillStyle = `rgba(255,236,140,${(Math.sin(t * 8 + k) + 1) / 2 * (1 - J / 3)})`; g.beginPath(); g.arc(lx2 + Math.cos(k * .8) * u * .35, ly2 + Math.sin(k * .8) * u * .35, u * .04, 0, TAU); g.fill(); } }
     ladybug(lx2, ly2, u * .24, fly > 0 ? Math.sin(t * 6) * .4 : Math.sin(t * .8) * .25, fly, t);
-  } else if (id === "snail") { // Lumi's home (same as Garden.kt): mossy pebble hut, round door; the sign "Lumi" always written by the code
-    if (!spr("f_snail_home", x, y + u * .05, u * 1.25)) {
-      const p = new Path2D(); p.moveTo(x - u * .7, y); p.bezierCurveTo(x - u * .75, y - u * .8, x - u * .3, y - u * 1.1, x, y - u * 1.1);
+  } else if (id === "snail") { // Lumi's home (same as Garden.kt): the illustrated leaf-roof cottage; "Lumi" written by the code on its blank sign
+    g.font = `700 ${Math.round(u * .17)}px "Google Sans", Roboto, sans-serif`; g.textAlign = "center"; g.textBaseline = "alphabetic";
+    if (spr("f_snail_home", x, y + u * .05, u * 1.5)) { g.save(); g.translate(x + u * .45, y - u * .43); g.rotate(3 * Math.PI / 180); g.fillStyle = "rgba(74,44,20,.92)"; g.fillText("Lumi", 0, u * .055); g.restore(); }
+    else { const p = new Path2D(); p.moveTo(x - u * .7, y); p.bezierCurveTo(x - u * .75, y - u * .8, x - u * .3, y - u * 1.1, x, y - u * 1.1);
       p.bezierCurveTo(x + u * .3, y - u * 1.1, x + u * .75, y - u * .8, x + u * .7, y); p.closePath(); shp(p, "#B0A28C", y - u * 1.1, y);
-      g.fillStyle = col("#7CB342"); g.beginPath(); g.ellipse(x - u * .05, y - u * .96, u * .5, u * .16, 0, 0, TAU); g.fill();
-      shine(x - u * .2, y - u * .85, u * .3, u * .08);
-      const d = new Path2D(); d.ellipse(x, y - u * .3, u * .2, u * .25, 0, 0, TAU); g.fillStyle = col("#5D4037"); g.fill(d); g.lineWidth = lw; g.strokeStyle = "rgba(43,42,38,.8)"; g.stroke(d);
-      fl(x + u * .5, y - u * .1, u * .06, "#CE93D8");
-    }
-    if (NIGHTD) { const gl = g.createRadialGradient(x, y - u * .3, 0, x, y - u * .3, u * .5); gl.addColorStop(0, "rgba(185,246,202,.4)"); gl.addColorStop(1, "rgba(185,246,202,0)"); g.fillStyle = gl; g.beginPath(); g.arc(x, y - u * .3, u * .5, 0, TAU); g.fill(); }
-    line(x - u * .78, y + u * .02, x - u * .78, y - u * .5, col("#8D6E63"), u * .05);
-    const sg = new Path2D(); sg.roundRect(x - u * 1.08, y - u * .72, u * .6, u * .26, u * .05); shp(sg, "#FFF3E0", y - u * .72, y - u * .46);
-    g.fillStyle = INK; g.font = `700 ${Math.round(u * .17)}px "Google Sans", Roboto, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("Lumi", x - u * .78, y - u * .59);
+      g.fillStyle = col("#7CB342"); g.beginPath(); g.ellipse(x, y - u * 1.0, u * .6, u * .2, 0, 0, TAU); g.fill();
+      const d = new Path2D(); d.ellipse(x, y - u * .3, u * .2, u * .25, 0, 0, TAU); g.fillStyle = col("#5D4037"); g.fill(d);
+      line(x + u * .45, y + u * .02, x + u * .45, y - u * .4, col("#8D6E63"), u * .05);
+      const sg = new Path2D(); sg.roundRect(x + u * .15, y - u * .56, u * .6, u * .26, u * .05); shp(sg, "#E0A85C", y - u * .56, y - u * .3);
+      g.fillStyle = "rgba(74,44,20,.92)"; g.fillText("Lumi", x + u * .45, y - u * .375); }
+    if (NIGHTD) glow(x - u * .48, y - u * .85, u * .35, .5);
     if (J >= 0 && J <= 3) for (let k = 0; k < 4; k++) { const q = J - 1.2 - k * .25; if (q >= 0 && q <= 1.6) heart(x + u * (SNAIL_REST + (k - 1.5) * .25), y - u * .9 - q * u * .9, u * .13, `rgba(102,187,106,${1 - q / 1.6})`); }
     // Lumi crawls in her free stretch of meadow (same path as Garden.kt), with a shiny trail
     const me = DECOS.find(o => o.id === "snail"); if (me) { const [l, r] = snailRange(me, DECOS), sx = snailAt(t, l, r), rx = x + u * SNAIL_REST, gy = y + u * .12;
@@ -401,7 +399,7 @@ function deco(id, x, y, u, t, ss, busy, pet) {
 }
 
 // Lumi the snail: same free stretch and same 80 s path as snailRange()/snailAt() in Garden.kt
-const SNAIL_REST = .8, HB = { perch: .7, house: .85, mushroom: 1, swing: .9, fountain: 1, tree: 1.25, arch: 1, pond: 1.25, ant: .75, ladybug: .7, bee: .75, snail: .8 };
+const SNAIL_REST = 1.05, HB = { perch: .7, house: .85, mushroom: 1, swing: .9, fountain: 1, tree: 1.25, arch: 1, pond: 1.25, ant: .75, ladybug: .7, bee: .75, snail: .8 };
 function snailRange(home, all) { const u = unitAt(home.y), rx = home.x * W + u * SNAIL_REST; let left = u * 3.2, right = u * 2.8;
   for (const o of all) { if (o.id === home.id || HB[o.id] == null || Math.abs(o.y - home.y) > .35) continue; const ou = unitAt(o.y), ox = o.x * W;
     if (ox >= rx) right = Math.min(right, ox - ou * HB[o.id] - u * .45 - rx); else left = Math.min(left, rx - (ox + ou * HB[o.id] + u * .45)); }

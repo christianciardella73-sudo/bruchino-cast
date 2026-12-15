@@ -57,7 +57,7 @@
   <img src="img/icon.webp" alt="">
   <h1 id="endTitle"></h1>
   <p id="endText"></p>
-  <a id="dl" href="https://play.google.com/store/apps/details?id=cloud.shazam.bruchino" target="_top" rel="noopener"></a>
+  <a id="dl" href="https://play.google.com/store/apps/details?id=cloud.shazam.bruchino" target="_blank" rel="noopener"></a>
   <button id="again"></button>
 </div>
 </div>
@@ -86,7 +86,9 @@ let t0 = 0, moved = false, ended = false, timer = null;
 document.getElementById("turnText").textContent = L[7]; document.getElementById("turnTap").textContent = L[8];
 const turn = document.getElementById("turn"), portrait = () => matchMedia("(orientation: portrait)").matches;
 let waiting = null;
+const EMBED = window.top !== window; // opened inside the website's overlay
 function full() { // full screen (and landscape where the phone allows it, as on Android Chrome)
+  if (EMBED) { try { parent.postMessage({ bruchinoDemo: "full" }, "*"); } catch (e) {} return; } // the site goes full screen
   try { const d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen;
     const p = rq ? rq.call(d) : null; const lock = () => { try { const o = screen.orientation; o && o.lock && o.lock("landscape").catch(() => {}); } catch (e) {} };
     p && p.then ? p.then(lock).catch(() => {}) : lock(); } catch (e) {} }

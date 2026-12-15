@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Bruchino: Step Pet: prova il volo</title>
+<meta name="theme-color" content="#5FB8E8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #5FB8E8; font-family: Fredoka, "Google Sans", Roboto, sans-serif; overscroll-behavior: none; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; touch-action: none; }
+  #hint { position: fixed; left: 50%; bottom: 9%; transform: translateX(-50%); padding: 12px 22px; border-radius: 999px; background: rgba(255, 248, 225, .92);
+    color: #4E342E; font-weight: 700; font-size: clamp(15px, 4.2vw, 22px); white-space: nowrap; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); pointer-events: none; transition: opacity .6s; }
+  #hint .hand { display: inline-block; animation: drag 1.4s ease-in-out infinite; }
+  @keyframes drag { 0%, 100% { transform: translateX(-10px); } 50% { transform: translateX(10px); } }
+  #timer { position: fixed; left: 0; top: 0; height: 5px; width: 0; background: linear-gradient(90deg, #FFD54F, #FF8A65); z-index: 2; transition: width .1s linear; }
+  #end { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; box-sizing: border-box;
+    background: radial-gradient(circle at 50% 35%, rgba(255, 248, 225, .97), rgba(255, 224, 178, .97)); text-align: center; color: #4E342E;
+    opacity: 0; pointer-events: none; transition: opacity .7s; z-index: 3; }
+  #end.on { opacity: 1; pointer-events: auto; }
+  #end img { width: min(34vw, 170px); border-radius: 24%; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); animation: pop .7s cubic-bezier(.3, 1.6, .5, 1) both .2s; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+  #end h1 { margin: 0; font-size: clamp(26px, 7vw, 46px); line-height: 1.1; }
+  #end p { margin: 0; font-size: clamp(16px, 4.4vw, 22px); max-width: 520px; color: #6D4C41; }
+  #dl { display: inline-block; margin-top: 6px; padding: 16px 34px; border-radius: 999px; background: #43A047; color: #fff; text-decoration: none; font-weight: 700;
+    font-size: clamp(18px, 5vw, 26px); box-shadow: 0 8px 0 #2E7D32, 0 12px 24px rgba(0, 0, 0, .25); animation: beat 1.6s ease-in-out infinite 1s; }
+  @keyframes beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+  #again { background: none; border: 0; color: #8D6E63; font: inherit; font-size: clamp(15px, 4vw, 19px); text-decoration: underline; cursor: pointer; }
+</style>
+</head>
+<body>
+<iframe id="game" src="index.html?pc=1&demo=1" allow="autoplay"></iframe>
+<div id="timer"></div>
+<div id="hint"><span class="hand">👆</span> <span id="hintText"></span></div>
+<div id="end">
+  <img src="img/icon.webp" alt="">
+  <h1 id="endTitle"></h1>
+  <p id="endText"></p>
+  <a id="dl" href="https://play.google.com/store/apps/details?id=cloud.shazam.bruchino" target="_top" rel="noopener"></a>
+  <button id="again"></button>
+</div>
+<script>
+const T = {
+  it: ["Trascina il dito per volare", "Ti è piaciuto?", "Nel gioco la tua farfalla vola per tutte e 4 le stagioni. Prima però devi farla nascere: cammina, e il tuo bruchino crescerà con i tuoi passi.", "Scarica gratis su Google Play", "Gioca ancora"],
+  en: ["Drag your finger to fly", "Did you like it?", "In the game your butterfly flies through all 4 seasons. First you have to raise it: walk, and your little caterpillar grows with your steps.", "Get it free on Google Play", "Play again"],
+  es: ["Arrastra el dedo para volar", "¿Te ha gustado?", "En el juego tu mariposa vuela por las 4 estaciones. Primero tienes que criarla: camina y tu oruguita crecerá con tus pasos.", "Descárgalo gratis en Google Play", "Jugar otra vez"],
+  pt: ["Arraste o dedo para voar", "Gostou?", "No jogo sua borboleta voa pelas 4 estações. Antes você precisa criá-la: caminhe e sua lagartinha cresce com seus passos.", "Baixe grátis no Google Play", "Jogar de novo"],
+  fr: ["Fais glisser ton doigt pour voler", "Ça t'a plu ?", "Dans le jeu, ton papillon vole à travers les 4 saisons. Mais d'abord, il faut l'élever : marche, et ta petite chenille grandit avec tes pas.", "Télécharge-le gratuitement sur Google Play", "Rejouer"],
+  de: ["Zieh mit dem Finger, um zu fliegen", "Hat es dir gefallen?", "Im Spiel fliegt dein Schmetterling durch alle 4 Jahreszeiten. Vorher musst du ihn großziehen: Geh spazieren, und deine kleine Raupe wächst mit deinen Schritten.", "Kostenlos bei Google Play laden", "Nochmal spielen"],
+  ja: ["指でなぞって飛ぼう", "楽しかった？", "ゲームではあなたのチョウが4つの季節を飛び回ります。まずは育てよう：歩くと、いもむしが歩数で大きくなります。", "Google Playで無料ダウンロード", "もう一度遊ぶ"],
+  ko: ["손가락으로 끌어서 날아요", "재미있었나요?", "게임에서 나비가 사계절을 모두 날아요. 먼저 키워야 해요: 걸으면 애벌레가 걸음 수만큼 자라요.", "Google Play에서 무료 다운로드", "다시 하기"],
+  id: ["Geser jarimu untuk terbang", "Suka?", "Di dalam game kupu-kupumu terbang melewati 4 musim. Tapi pertama kamu harus membesarkannya: berjalanlah, dan ulatmu tumbuh dengan langkahmu.", "Unduh gratis di Google Play", "Main lagi"],
+  tr: ["Uçmak için parmağını kaydır", "Beğendin mi?", "Oyunda kelebeğin 4 mevsimin hepsinde uçar. Ama önce onu büyütmelisin: yürü, tırtılın adımlarınla büyüsün.", "Google Play'den ücretsiz indir", "Tekrar oyna"],
+};
+const lang = (new URLSearchParams(location.search).get("lang") || navigator.language || "en").slice(0, 2).toLowerCase().replace("in", "id");
+const L = T[lang] || T.en; document.documentElement.lang = T[lang] ? lang : "en";
+document.getElementById("hintText").textContent = L[0]; document.getElementById("endTitle").textContent = L[1];
+document.getElementById("endText").textContent = L[2]; document.getElementById("dl").textContent = L[3]; document.getElementById("again").textContent = L[4];
+const DUR = 30, hint = document.getElementById("hint"), bar = document.getElementById("timer"), end = document.getElementById("end"), game = document.getElementById("game");
+let t0 = performance.now(), moved = false;
+// the hint goes away once the player has dragged a little
+game.addEventListener("load", () => { try { game.contentWindow.addEventListener("pointermove", e => { if (e.buttons || e.pointerType === "touch") { if (!moved) { moved = true; hint.style.opacity = 0; } } }); } catch (e) {} });
+setTimeout(() => hint.style.opacity = 0, 6000);
+setInterval(() => { bar.style.width = Math.min(100, (performance.now() - t0) / 10 / DUR) + "%"; }, 100);
+addEventListener("message", e => { if (e.data && e.data.bruchinoDemo === "end") end.classList.add("on"); });
+document.getElementById("again").onclick = () => { end.classList.remove("on"); hint.style.opacity = 1; moved = false; t0 = performance.now(); game.src = "index.html?pc=1&demo=1&r=" + Date.now(); setTimeout(() => hint.style.opacity = 0, 6000); };
+</script>
+</body>
+</html>

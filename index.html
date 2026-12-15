@@ -605,6 +605,7 @@ function frame(now) {
       const p = new Path2D(); p.roundRect(bx, by, bw, bh, bh / 2); g.fillStyle = "#FFF8E1"; g.shadowColor = "rgba(0,0,0,.3)"; g.shadowBlur = 16; g.fill(p); g.shadowBlur = 0;
       g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(MSG.text, W / 2, by + bh / 2, W * .86); g.restore(); } }
     if (FLIGHT) flightDraw(t);
+    if (DEMO_FLASH && t - DEMO_FLASH < .5) { g.save(); g.globalAlpha = 1 - (t - DEMO_FLASH) / .5; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.restore(); }
     if (BIRTH) { const age = t - BIRTH.t; if (age > 11) BIRTH = null; else { g.save(); g.globalAlpha = Math.min(1, age / .6, (11 - age) / .8); birth(BIRTH.b, age, t); g.restore(); } }
     if (STAT.frames % 60 === 1) { // what the canvas really holds (sample near the top-left)
       STAT.cv = cv.width + "x" + cv.height + " css " + cv.clientWidth + "x" + cv.clientHeight;
@@ -689,6 +690,7 @@ function flHit(o) { const F = FLIGHT; if (o.hit || F.crash || F.end || F.pause) 
     c: star && i % 4 === 3 ? "#FFF59D" : cols[i % cols.length], spin: (Math.random() - .5) * 12, star: star && i % 4 === 3 }));
   // the shield breaks the obstacle into pieces and is used up; the flight goes on
   if (F.shield > F.last) { F.shield = 0; o.broke = F.last; F.burst = { t: F.last, bits: bits(26, true) }; play("crack", 1); toPhone({ type: "hit" }); return; }
+  if (DEMO) { o.broke = F.last; F.burst = { t: F.last, bits: bits(20, true) }; F.slow = .35; F.shake = .4; play("boing", .6); return; } // the website demo: a bump, never a crash
   // a hit: a short crash (the butterfly tumbles, bits fly off), then back to the start of this leg; a life less
   F.hits++; F.lives--; F.legHits++; F.combo = 0; play("boing", .8); setTimeout(() => play("crack", .5), 120); flCue("crash", F); toPhone({ type: "hit" });
   F.crash = { t: F.last, bits: bits(30, true) }; }
@@ -1364,6 +1366,7 @@ function onMsg(m) { const now = (performance.now() - T0) / 1000; STAT.data++;
 }
 // ---------- Google Play Games on PC: the app opens this page in a WebView (?pc=1) and the mouse steers ----------
 const PC = /[?&]pc=1/.test(location.search);
+const DEMO = PC && /[?&]demo=1/.test(location.search); let DEMO_FLASH = 0;
 window.pcSteer = (x, y) => { if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, x)); FLIGHT.ty = Math.max(-1, Math.min(1, 1 - 2 * y)); } }; // from the app: mouse hover (fractions of the window)
 window.bruchinoMsg = j => { try { onMsg(typeof j === "string" ? JSON.parse(j) : j); } catch (err) { showErr(err); } };
 if (PC) {
@@ -1378,6 +1381,18 @@ if (PC) {
   addEventListener("pointerdown", () => { try { AC && AC.state === "suspended" && AC.resume(); } catch (e) {} });
   SEASON = season(new Date().getMonth() + 1); // the garden is never drawn before the flight here: set today's season first (music, sky)
   setTimeout(() => { try { flPrepare(flNextSongs()[0]); } catch (e) {} }, 500);
+}
+// ---------- Website demo (?pc=1&demo=1, inside prova.html): straight into the flight, the four seasons one after another, then the page asks to download ----------
+if (DEMO) {
+  document.body.style.touchAction = "none"; // dragging the finger steers, it does not scroll
+  const LEG = 7.5, b = { s: 7, seed: 7, sd: "7", v: 2, w1: 0x4FC3F7, w2: 0x7E57C2, a: 0xFFD54F };
+  setTimeout(() => { const now = (performance.now() - T0) / 1000;
+    onMsg({ type: "flight", b, seed: 20261215, leaf: false, txt: {} }); FLIGHT.t0 = now - 3.6; FLIGHT.cd = -1; FLIGHT.tx = .5; FLIGHT.ty = 0; FLIGHT.dist = FLIGHT.L * .4; // straight into the busier part of the course
+    const start = now; let leg = 0, ended = false;
+    setInterval(() => { const F = FLIGHT; if (!F) return; const t = (performance.now() - T0) / 1000, k = Math.floor((t - start) / LEG);
+      if (k > leg && k <= 3) { leg = k; flNextLeg(F, t); F.dist = F.L * .4; F.t0 = t - 3.6; F.cd = -1; DEMO_FLASH = t; play("chime", .8); }
+      if (!ended && t - start >= LEG * 4) { ended = true; try { parent.postMessage({ bruchinoDemo: "end" }, "*"); } catch (e) {} } }, 100);
+  }, 400);
 }
 // ---------- Cast (the framework is loaded with defer: start once it is there) ----------
 window.addEventListener("DOMContentLoaded", function startCast() { if (PC) return; try {

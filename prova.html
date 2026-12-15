@@ -38,9 +38,16 @@
     font-size: clamp(16px, 5.5cqh, 26px); box-shadow: 0 8px 0 #2E7D32, 0 12px 24px rgba(0, 0, 0, .25); animation: beat 1.6s ease-in-out infinite 1s; }
   @keyframes beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
   #again { background: none; border: 0; color: #8D6E63; font: inherit; font-size: clamp(13px, 4cqh, 19px); text-decoration: underline; cursor: pointer; }
+  #turn { position: fixed; inset: 0; z-index: 9; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 26px; background: #2E3B4E; color: #fff; text-align: center; padding: 24px; box-sizing: border-box; }
+  #turn.on { display: flex; }
+  #turn .ph { width: 70px; height: 120px; border: 6px solid #fff; border-radius: 16px; position: relative; animation: turnit 2s ease-in-out infinite; }
+  #turn .ph::after { content: ""; position: absolute; left: 50%; bottom: 6px; width: 14px; height: 4px; margin-left: -7px; border-radius: 2px; background: #fff; }
+  @keyframes turnit { 0%, 20% { transform: rotate(0); } 55%, 100% { transform: rotate(-90deg); } }
+  #turn b { font-size: 26px; } #turn small { font-size: 16px; opacity: .8; }
 </style>
 </head>
 <body>
+<div id="turn"><div class="ph"></div><b id="turnText"></b><small id="turnTap"></small></div>
 <div id="stage">
 <iframe id="game" allow="autoplay"></iframe>
 <div id="pick"><h1 id="pickTitle"></h1><div id="seasons"></div></div>
@@ -56,16 +63,16 @@
 </div>
 <script>
 const T = {
-  it: ["Trascina il dito per volare", "Ti è piaciuto?", "Nel gioco la tua farfalla vola per tutte e 4 le stagioni. Prima però devi farla nascere: cammina, e il tuo bruchino crescerà con i tuoi passi.", "Scarica gratis su Google Play", "Gioca ancora", "Scegli la stagione", ["Primavera","Estate","Autunno","Inverno"]],
-  en: ["Drag your finger to fly", "Did you like it?", "In the game your butterfly flies through all 4 seasons. First you have to raise it: walk, and your little caterpillar grows with your steps.", "Get it free on Google Play", "Play again", "Pick a season", ["Spring","Summer","Autumn","Winter"]],
-  es: ["Arrastra el dedo para volar", "¿Te ha gustado?", "En el juego tu mariposa vuela por las 4 estaciones. Primero tienes que criarla: camina y tu oruguita crecerá con tus pasos.", "Descárgalo gratis en Google Play", "Jugar otra vez", "Elige la estación", ["Primavera","Verano","Otoño","Invierno"]],
-  pt: ["Arraste o dedo para voar", "Gostou?", "No jogo sua borboleta voa pelas 4 estações. Antes você precisa criá-la: caminhe e sua lagartinha cresce com seus passos.", "Baixe grátis no Google Play", "Jogar de novo", "Escolha a estação", ["Primavera","Verão","Outono","Inverno"]],
-  fr: ["Fais glisser ton doigt pour voler", "Ça t'a plu ?", "Dans le jeu, ton papillon vole à travers les 4 saisons. Mais d'abord, il faut l'élever : marche, et ta petite chenille grandit avec tes pas.", "Télécharge-le gratuitement sur Google Play", "Rejouer", "Choisis la saison", ["Printemps","Été","Automne","Hiver"]],
-  de: ["Zieh mit dem Finger, um zu fliegen", "Hat es dir gefallen?", "Im Spiel fliegt dein Schmetterling durch alle 4 Jahreszeiten. Vorher musst du ihn großziehen: Geh spazieren, und deine kleine Raupe wächst mit deinen Schritten.", "Kostenlos bei Google Play laden", "Nochmal spielen", "Wähle die Jahreszeit", ["Frühling","Sommer","Herbst","Winter"]],
-  ja: ["指でなぞって飛ぼう", "楽しかった？", "ゲームではあなたのチョウが4つの季節を飛び回ります。まずは育てよう：歩くと、いもむしが歩数で大きくなります。", "Google Playで無料ダウンロード", "もう一度遊ぶ", "季節をえらんでね", ["春","夏","秋","冬"]],
-  ko: ["손가락으로 끌어서 날아요", "재미있었나요?", "게임에서 나비가 사계절을 모두 날아요. 먼저 키워야 해요: 걸으면 애벌레가 걸음 수만큼 자라요.", "Google Play에서 무료 다운로드", "다시 하기", "계절을 골라요", ["봄","여름","가을","겨울"]],
-  id: ["Geser jarimu untuk terbang", "Suka?", "Di dalam game kupu-kupumu terbang melewati 4 musim. Tapi pertama kamu harus membesarkannya: berjalanlah, dan ulatmu tumbuh dengan langkahmu.", "Unduh gratis di Google Play", "Main lagi", "Pilih musim", ["Musim semi","Musim panas","Musim gugur","Musim dingin"]],
-  tr: ["Uçmak için parmağını kaydır", "Beğendin mi?", "Oyunda kelebeğin 4 mevsimin hepsinde uçar. Ama önce onu büyütmelisin: yürü, tırtılın adımlarınla büyüsün.", "Google Play'den ücretsiz indir", "Tekrar oyna", "Mevsimini seç", ["İlkbahar","Yaz","Sonbahar","Kış"]],
+  it: ["Trascina il dito per volare", "Ti è piaciuto?", "Nel gioco la tua farfalla vola per tutte e 4 le stagioni. Prima però devi farla nascere: cammina, e il tuo bruchino crescerà con i tuoi passi.", "Scarica gratis su Google Play", "Gioca ancora", "Scegli la stagione", ["Primavera","Estate","Autunno","Inverno"], "Gira il telefono", "Tocca per iniziare"],
+  en: ["Drag your finger to fly", "Did you like it?", "In the game your butterfly flies through all 4 seasons. First you have to raise it: walk, and your little caterpillar grows with your steps.", "Get it free on Google Play", "Play again", "Pick a season", ["Spring","Summer","Autumn","Winter"], "Turn your phone sideways", "Tap to start"],
+  es: ["Arrastra el dedo para volar", "¿Te ha gustado?", "En el juego tu mariposa vuela por las 4 estaciones. Primero tienes que criarla: camina y tu oruguita crecerá con tus pasos.", "Descárgalo gratis en Google Play", "Jugar otra vez", "Elige la estación", ["Primavera","Verano","Otoño","Invierno"], "Gira el teléfono", "Toca para empezar"],
+  pt: ["Arraste o dedo para voar", "Gostou?", "No jogo sua borboleta voa pelas 4 estações. Antes você precisa criá-la: caminhe e sua lagartinha cresce com seus passos.", "Baixe grátis no Google Play", "Jogar de novo", "Escolha a estação", ["Primavera","Verão","Outono","Inverno"], "Vire o celular", "Toque para começar"],
+  fr: ["Fais glisser ton doigt pour voler", "Ça t'a plu ?", "Dans le jeu, ton papillon vole à travers les 4 saisons. Mais d'abord, il faut l'élever : marche, et ta petite chenille grandit avec tes pas.", "Télécharge-le gratuitement sur Google Play", "Rejouer", "Choisis la saison", ["Printemps","Été","Automne","Hiver"], "Tourne ton téléphone", "Touche pour commencer"],
+  de: ["Zieh mit dem Finger, um zu fliegen", "Hat es dir gefallen?", "Im Spiel fliegt dein Schmetterling durch alle 4 Jahreszeiten. Vorher musst du ihn großziehen: Geh spazieren, und deine kleine Raupe wächst mit deinen Schritten.", "Kostenlos bei Google Play laden", "Nochmal spielen", "Wähle die Jahreszeit", ["Frühling","Sommer","Herbst","Winter"], "Dreh dein Handy quer", "Tippen zum Starten"],
+  ja: ["指でなぞって飛ぼう", "楽しかった？", "ゲームではあなたのチョウが4つの季節を飛び回ります。まずは育てよう：歩くと、いもむしが歩数で大きくなります。", "Google Playで無料ダウンロード", "もう一度遊ぶ", "季節をえらんでね", ["春","夏","秋","冬"], "スマホを横にしてね", "タップしてスタート"],
+  ko: ["손가락으로 끌어서 날아요", "재미있었나요?", "게임에서 나비가 사계절을 모두 날아요. 먼저 키워야 해요: 걸으면 애벌레가 걸음 수만큼 자라요.", "Google Play에서 무료 다운로드", "다시 하기", "계절을 골라요", ["봄","여름","가을","겨울"], "휴대폰을 가로로 돌려요", "탭해서 시작"],
+  id: ["Geser jarimu untuk terbang", "Suka?", "Di dalam game kupu-kupumu terbang melewati 4 musim. Tapi pertama kamu harus membesarkannya: berjalanlah, dan ulatmu tumbuh dengan langkahmu.", "Unduh gratis di Google Play", "Main lagi", "Pilih musim", ["Musim semi","Musim panas","Musim gugur","Musim dingin"], "Putar ponselmu", "Ketuk untuk mulai"],
+  tr: ["Uçmak için parmağını kaydır", "Beğendin mi?", "Oyunda kelebeğin 4 mevsimin hepsinde uçar. Ama önce onu büyütmelisin: yürü, tırtılın adımlarınla büyüsün.", "Google Play'den ücretsiz indir", "Tekrar oyna", "Mevsimini seç", ["İlkbahar","Yaz","Sonbahar","Kış"], "Telefonunu yan çevir", "Başlamak için dokun"],
 };
 const lang = (new URLSearchParams(location.search).get("lang") || navigator.language || "en").slice(0, 2).toLowerCase().replace("in", "id");
 const L = T[lang] || T.en; document.documentElement.lang = T[lang] ? lang : "en";
@@ -76,10 +83,20 @@ const DUR = 30, hint = document.getElementById("hint"), bar = document.getElemen
 let t0 = 0, moved = false, ended = false, timer = null;
 ["spring", "summer", "autumn", "winter"].forEach((ss, i) => { const bt = document.createElement("button"); bt.style.backgroundImage = `url(img/fl_bg_${ss}.webp)`;
   bt.innerHTML = "<span></span>"; bt.firstChild.textContent = L[6][i]; bt.onclick = () => start(ss); document.getElementById("seasons").appendChild(bt); });
+document.getElementById("turnText").textContent = L[7]; document.getElementById("turnTap").textContent = L[8];
+const turn = document.getElementById("turn"), portrait = () => matchMedia("(orientation: portrait)").matches;
+let waiting = null;
+function full() { // full screen (and landscape where the phone allows it, as on Android Chrome)
+  try { const d = document.documentElement, rq = d.requestFullscreen || d.webkitRequestFullscreen;
+    const p = rq ? rq.call(d) : null; const lock = () => { try { const o = screen.orientation; o && o.lock && o.lock("landscape").catch(() => {}); } catch (e) {} };
+    p && p.then ? p.then(lock).catch(() => {}) : lock(); } catch (e) {} }
 function start(ss) {
-  // full screen and landscape where the phone allows it (Android Chrome); elsewhere the page is turned on its side
-  try { const d = document.documentElement; (d.requestFullscreen ? d.requestFullscreen() : Promise.reject()).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape")).catch(() => {}); } catch (e) {}
-  pick.style.display = "none"; end.classList.remove("on"); ended = false; moved = false; hint.style.opacity = 1;
+  full(); pick.style.display = "none";
+  // still upright a moment later: ask to turn the phone; the game starts once it is sideways (or on a tap: with rotation locked the page turns itself)
+  setTimeout(() => { if (portrait()) { turn.classList.add("on"); waiting = ss; } else play(ss); }, 450); }
+function go() { if (!waiting) return; const ss = waiting; waiting = null; turn.classList.remove("on"); full(); play(ss); }
+turn.onclick = go; matchMedia("(orientation: portrait)").addEventListener("change", e => { if (!e.matches) go(); });
+function play(ss) { end.classList.remove("on"); ended = false; moved = false; hint.style.opacity = 1;
   game.src = "index.html?pc=1&demo=1&season=" + ss + "&r=" + Date.now(); t0 = performance.now(); setTimeout(() => hint.style.opacity = 0, 6000);
   clearInterval(timer); timer = setInterval(() => { const k = (performance.now() - t0) / 1000 / DUR; bar.style.width = Math.min(100, k * 100) + "%"; if (k >= 1) finish(); }, 100);
 }
@@ -87,7 +104,7 @@ function finish() { if (ended) return; ended = true; clearInterval(timer); end.c
 // the hint goes away once the player has dragged a little
 game.addEventListener("load", () => { try { game.contentWindow.addEventListener("pointermove", e => { if ((e.buttons || e.pointerType === "touch") && !moved) { moved = true; hint.style.opacity = 0; } }); } catch (e) {} });
 addEventListener("message", e => { if (e.data && e.data.bruchinoDemo === "end") finish(); }); // the three lives are gone
-document.getElementById("again").onclick = () => { end.classList.remove("on"); bar.style.width = 0; game.src = "about:blank"; pick.style.display = ""; };
+document.getElementById("again").onclick = () => { full(); end.classList.remove("on"); bar.style.width = 0; game.src = "about:blank"; pick.style.display = ""; };
 hint.style.opacity = 0;
 </script>
 </body>

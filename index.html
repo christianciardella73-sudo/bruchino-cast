@@ -1383,6 +1383,7 @@ if (PC) {
 // ---------- Website demo (?pc=1&demo=1&season=…, inside prova.html): straight into the flight of the chosen season, lives as in the game ----------
 if (DEMO) {
   document.body.style.touchAction = "none"; // dragging the finger steers, it does not scroll
+  { const sp = document.getElementById("splash"); if (sp) sp.remove(); } // straight into the game, no "Bruchino Garden" title
   const q = new URLSearchParams(location.search), ss = q.get("season"); if (FL_SEASONS.includes(ss)) SEASON = ss;
   const b = { s: 7, seed: 7, sd: "7", v: 2, w1: 0x4FC3F7, w2: 0x7E57C2, a: 0xFFD54F };
   setTimeout(() => { const now = (performance.now() - T0) / 1000;

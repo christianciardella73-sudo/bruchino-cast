@@ -1401,8 +1401,10 @@ function draw(now) {
     if (GLOW && GLOW.i === i) { const pu = .5 + .5 * Math.sin(t * 4), rr = m * (.75 + .12 * pu), c = GLOW.gold ? "255,201,60" : "229,57,53"; // today's flight butterfly
       g.save(); g.globalAlpha = f.alpha; g.fillStyle = `rgba(${c},${.22 + .15 * pu})`; g.beginPath(); g.arc(f.x, f.y, rr, 0, TAU); g.fill();
       g.strokeStyle = `rgba(${c},.95)`; g.lineWidth = m * .07; g.stroke(); g.restore(); }
-    if (b.s >= 16 && b.s <= 18) { const tr = LTRAIL[i] = (LTRAIL[i] || []); tr.unshift({ x: f.x, y: f.y }); if (tr.length > 9) tr.length = 9; // legendary: its own trail
-      if (f.spot < 0) { g.save(); g.globalAlpha = f.alpha; legendTrail(b.s, tr.slice(1), m * .75, t); g.restore(); } }
+    if (b.s >= 16 && b.s <= 18) { const tr = LTRAIL[i] = (LTRAIL[i] || []); tr.unshift({ x: f.x, y: f.y, t }); while (tr.length > 2 && t - tr[tr.length - 1].t > 1.3) tr.pop(); // legendary: its own trail
+      // points from 0.25 s to 1.1 s ago: the trail starts behind the wings, not under them
+      const pts = []; for (let k = 0; k < 8; k++) { const want = t - .25 - k * .12; let best = null; for (const q of tr) if (q.t <= want) { best = q; break; } if (best) pts.push(best); }
+      if (f.spot < 0 && pts.length) { g.save(); g.globalAlpha = f.alpha; legendTrail(b.s, pts, m * .75, t); g.restore(); } }
     g.save(); g.globalAlpha = f.alpha; g.translate(f.x, f.y); g.rotate(f.tilt); g.translate(-f.x, -f.y);
     butterfly(b, f.flap, f.x, f.y, f.spot >= 0 ? m * .7 : m, t); g.restore(); });
   if (d.pet && d.pet.name) { g.font = `600 ${Math.round(H * .04)}px "Google Sans", Roboto, sans-serif`; g.fillStyle = "#fff"; g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 12; g.textAlign = "left"; g.textBaseline = "alphabetic";

@@ -166,9 +166,9 @@ function lStar(x, y, r, c) { g.fillStyle = c; g.beginPath(); for (let k = 0; k <
 function legendTrail(s, pts, r, t) {
   const n = Math.max(1, pts.length);
   pts.forEach((p, k) => { const a = 1 - k / n, j = Math.sin(t * 7 + k * 1.7);
-    if (s === 16) { const x = p.x + j * r * .12, y = p.y - k * r * .05;
-      lDot(x, y, r * (.24 * a + .05), `rgba(255,111,0,${.3 * a})`); lDot(x, y, r * (.09 * a + .03), `rgba(255,241,118,${.9 * a})`);
-      if (k % 3 === 1) lDot(x + r * .25 * j, y + r * .12, r * .05, `rgba(229,57,53,${.8 * a})`); }
+    if (s === 16) { const x = p.x + j * r * .15, y = p.y - k * r * .08; // fire: a red-orange flame core with yellow sparks, it must stand out on the green
+      lDot(x, y, r * (.42 * a + .08), `rgba(255,87,34,${.35 * a})`); lDot(x, y, r * (.26 * a + .05), `rgba(255,143,0,${.75 * a})`); lDot(x, y, r * (.12 * a + .03), `rgba(255,245,157,${a})`);
+      if (k % 2 === 1) lDot(x + r * .35 * j, y - r * .2, r * .09, `rgba(229,57,53,${.9 * a})`); }
     else if (s === 17) { lDot(p.x, p.y, r * (.22 * a + .04), `rgba(128,222,234,${.28 * a})`); if (k % 2 === 0) lStar(p.x, p.y + j * r * .1, r * (.13 * a + .04), `rgba(255,255,255,${.95 * a})`); }
     else { if (k % 2 === 0) { const sz = r * (.16 * a + .05); g.save(); g.translate(p.x, p.y); g.rotate((t * 90 + k * 40) * Math.PI / 180);
         g.fillStyle = `rgba(179,229,252,${.85 * a})`; g.beginPath(); g.moveTo(0, -sz); g.lineTo(sz * .55, 0); g.lineTo(0, sz); g.lineTo(-sz * .55, 0); g.closePath(); g.fill();

@@ -705,6 +705,28 @@ function flLegDone(F, t) { F.legsWon++;
   if (F.leg >= 3) { F.end = t; return; }
   // the leaf is the prize for all four seasons: in between only the arch and the stars
   F.pause = { t, leaf: false, stars: st }; flCue("leg", F); setTimeout(() => play("heart", .6), 900); }
+const FL_PORTAL_Y = .34;
+/** End of a season: a round window opens on the next season's landscape, the butterfly flies in, the window grows to fill the screen. */
+function flPortal(F, a, t) { const nx = F.seasons[F.leg + 1]; if (!nx) return; const n = "fl_bg_" + nx;
+  if (!FLBG[n]) { FLBG[n] = new Image(); FLBG[n].src = "img/" + n + ".webp"; } const bg = FLBG[n].complete && FLBG[n].naturalWidth ? FLBG[n] : null;
+  const cx = W / 2, cy = H * FL_PORTAL_Y, r0 = H * .19, big = Math.hypot(W, H);
+  const o = Math.max(0, Math.min(1, (a - .2) / .6)), ob = o < 1 ? 1 + 2.2 * (o - 1) ** 3 + 1.2 * (o - 1) ** 2 : 1; // opens with a little overshoot
+  const k = Math.max(0, Math.min(1, (a - 2.5) / 1)), ek = k * k * k; // then swallows the screen
+  const r = Math.max(0, r0 * ob * (1 + .03 * Math.sin(t * 4)) * (1 - ek) + big * ek); if (r < 1) return;
+  g.save();
+  const gl = g.createRadialGradient(cx, cy, r * .9, cx, cy, r * 1.5); gl.addColorStop(0, "rgba(255,236,150,.75)"); gl.addColorStop(1, "rgba(255,236,150,0)");
+  g.fillStyle = gl; g.beginPath(); g.arc(cx, cy, r * 1.5, 0, TAU); g.fill();
+  g.save(); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.clip();
+  if (bg) { const bw = W * 1.3, bh = H * 1.3, fx = (W - bw) / 2, fy = (H - bh) / 2 + H * .02, mh = r0 * 2.3, mw = mh * W / H, mx = cx - mw / 2, my = cy - mh * .55; // the whole landscape in miniature, growing to full screen
+    const ei = 1 - (1 - k) ** 3; // the picture grows ahead of the window, so its edges never show
+    g.drawImage(bg, mx + (fx - mx) * ei, my + (fy - my) * ei, mw + (bw - mw) * ei, mh + (bh - mh) * ei); }
+  else { g.fillStyle = "#BFE6FF"; g.fillRect(0, 0, W, H); }
+  g.restore();
+  g.globalAlpha = 1 - ek; g.strokeStyle = "#FFD54F"; g.lineWidth = H * .012; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
+  g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = H * .004; g.beginPath(); g.arc(cx, cy, r - H * .008, 0, TAU); g.stroke();
+  for (let i = 0; i < 14; i++) { const an = i * TAU / 14 + t * .8, tw = .5 + .5 * Math.sin(t * 6 + i * 1.7), px = cx + Math.cos(an) * r * 1.08, py = cy + Math.sin(an) * r * 1.08;
+    g.fillStyle = i % 2 ? "#FFF59D" : "#FFFFFF"; g.globalAlpha = (1 - ek) * (.4 + .6 * tw); g.beginPath(); g.arc(px, py, H * (.004 + .005 * tw), 0, TAU); g.fill(); }
+  g.restore(); }
 function flNextLeg(F, t) { F.pause = null; F.leg++; F.season = F.seasons[F.leg]; F.song = F.songs[F.leg]; const c = flCourse(F.seed, F.leg);
   F.obs = c.obs; F.L = c.L; F.dist = 0; F.nc = 0; F.shield = 0; F.t0 = t; }
 function flText(t, x, y, size, color, align) { g.font = `800 ${Math.round(size)}px "Google Sans", Roboto, sans-serif`; g.textAlign = align || "center"; g.textBaseline = "middle";
@@ -1044,18 +1066,21 @@ function flightDraw(t) {
   // the butterfly, from behind, low in the middle: leans into the turns, shakes after a hit
   // the ring's boost: 0..1, in fast, out over the last third of a second
   const bk = F.boost > t && !F.end ? Math.max(0, Math.min(1, (F.boost - t) / .35, (t - F.boost + 1.6) / .12)) : 0;
-  const me = proj(F.px, F.alt, FL_BZ), bx = Math.max(W * .1, Math.min(W * .9, me.x + F.bank * W * .03)), by = Math.max(H * .11, Math.min(H * .86, me.y)) + Math.sin(t * 2.4) * H * .025 * (1 - bk * .7) - bk * H * .035, flap = Math.sin(t * (9 + bk * 6));
+  let me = proj(F.px, F.alt, FL_BZ), bx = Math.max(W * .1, Math.min(W * .9, me.x + F.bank * W * .03)), by = Math.max(H * .11, Math.min(H * .86, me.y)) + Math.sin(t * 2.4) * H * .025 * (1 - bk * .7) - bk * H * .035, flap = Math.sin(t * (9 + bk * 6));
+  // end of a season: the butterfly flies into the portal on the next season (see the pause overlay)
+  let bsc = 1; if (F.pause) { const k = Math.max(0, Math.min(1, (t - F.pause.t - 1) / 1.3)), e = k * k * (3 - 2 * k); bx += (W / 2 - bx) * e; by += (H * FL_PORTAL_Y - by) * e - Math.sin(k * Math.PI) * H * .08; bsc = 1 - .85 * e; }
   if (bk > 0) { // rushing air: golden-green glow at the edges and streaks flying past the butterfly
     g.save(); const vg = g.createRadialGradient(W / 2, H * .45, H * .35, W / 2, H * .45, W * .7); vg.addColorStop(0, "rgba(185,246,202,0)"); vg.addColorStop(1, `rgba(255,213,79,${.38 * bk})`); g.fillStyle = vg; g.fillRect(0, 0, W, H);
     g.lineCap = "round"; for (let k = 0; k < 14; k++) { const an = k * TAU / 14 + k * .37, ph = (t * 3.2 + k * .29) % 1, r0 = H * (.07 + ph * .5), r1 = r0 + H * (.05 + ph * .12);
       g.strokeStyle = k % 2 ? `rgba(255,193,7,${(1 - ph) * .8 * bk})` : `rgba(102,187,106,${(1 - ph) * .7 * bk})`; g.lineWidth = H * .005 * (1 + ph * 2); g.beginPath();
       g.moveTo(bx + Math.cos(an) * r0 * 1.5, by - H * .04 + Math.sin(an) * r0); g.lineTo(bx + Math.cos(an) * r1 * 1.5, by - H * .04 + Math.sin(an) * r1); g.stroke(); }
     g.restore(); }
+  if (F.pause) flPortal(F, t - F.pause.t, t); // drawn under the butterfly, which flies into it
   const bim = flTint(F.b);
   // a trail of sparkles behind it (golden with the boost)
   if (go && !F.end) F.trail.push({ x: bx, y: by + H * .03, t }); F.trail = F.trail.filter(q => t - q.t < .6);
   for (const q of F.trail) { const a = 1 - (t - q.t) / .6; g.fillStyle = F.boost > t ? `rgba(255,213,79,${a})` : `rgba(255,255,255,${a * .7})`; g.beginPath(); g.arc(q.x + Math.sin(q.t * 40) * H * .01, q.y + (t - q.t) * H * .25, H * .006 * a + 1, 0, TAU); g.fill(); }
-  if (bim) { const h = H * .3 * me.k, w = h * bim.width / bim.height; g.save(); g.translate(bx, by + (ca >= 0 ? Math.min(1, ca) ** 2 * H * .12 : 0)); g.rotate(F.bank * .5 + (ca >= 0 ? Math.min(ca, 1.2) * 7 : 0)); if (ca >= 0) { const sc = 1 - Math.min(ca, 1.2) * .25; g.scale(sc, sc); }
+  if (bim && bsc > .16) { const h = H * .3 * me.k * bsc, w = h * bim.width / bim.height; g.save(); g.translate(bx, by + (ca >= 0 ? Math.min(1, ca) ** 2 * H * .12 : 0)); g.rotate(F.bank * .5 + (ca >= 0 ? Math.min(ca, 1.2) * 7 : 0)); if (ca >= 0) { const sc = 1 - Math.min(ca, 1.2) * .25; g.scale(sc, sc); }
     // its shadow on the meadow: further below and fainter the higher it flies
     const sy = Math.min(H * .6, proj(F.px, 0, FL_BZ).y - by); g.save(); g.rotate(-F.bank * .5); g.globalAlpha = .28 / (1 + F.alt * 2); g.fillStyle = "#000";
     g.beginPath(); g.ellipse(0, sy, w * .25 / (1 + F.alt), h * .05 / (1 + F.alt), 0, 0, TAU); g.fill(); g.restore();
@@ -1066,7 +1091,7 @@ function flightDraw(t) {
     if (bk > 0) for (let j = 2; j >= 1; j--) { g.save(); g.globalAlpha = bk * (.3 - j * .1); g.drawImage(bim, -w / 2, -h / 2 + h * .28 * j, w, h); g.restore(); } // speed ghosts left behind
     g.drawImage(bim, -w / 2, -h / 2, w, h);
     g.restore(); }
-  else butterfly(F.b, .55 + .45 * Math.abs(flap), bx, by, H * .14, t);
+  else if (bsc > .16) butterfly(F.b, .55 + .45 * Math.abs(flap), bx, by, H * .14 * bsc, t);
   if (ca >= 0) { // the crash: a flash, bits of the obstacle flying off, little stars circling the dizzy butterfly
     if (ca < .3) { g.save(); g.globalAlpha = .55 * (1 - ca / .3); g.fillStyle = "#FFF8E1"; g.fillRect(0, 0, W, H); g.restore(); }
     for (const p of F.crash.bits) { const d = p.v * ca * H, x = bx + Math.cos(p.a) * d * 1.4, y = by + Math.sin(p.a) * d + ca * ca * H * .35;
@@ -1119,8 +1144,7 @@ function flightDraw(t) {
     flText("›››  TURBO  ›››", W / 2, H * .26 + Math.sin(t * 18) * H * .004, H * .075 * pop, "#B9F6CA"); g.restore(); }
   // season leg: 1/4…
   if (!DEMO) flText((F.leg + 1) + "/4", W / 2, H * .12, H * .035, "#fff"); // the website demo plays one season only
-  if (F.pause) { const a = t - F.pause.t, tr = F.pause.leaf && F.leaf ? SPR.fl_leaf : SPR.fl_arch; g.save(); g.globalAlpha = Math.min(1, a / .4, (4 - a) / .4);
-    if (tr) { const h = H * .34, w = h * tr.width / tr.height; g.drawImage(tr, W / 2 - w / 2, H * .3 - h / 2, w, h); }
+  if (F.pause) { const a = t - F.pause.t; g.save(); g.globalAlpha = Math.max(0, Math.min(1, a / .4, (3 - a) / .5));
     if (F.pause.leaf) flText(F.leaf ? (F.txt.win || "") : (F.txt.done || ""), W / 2, H * .55, H * .065, "#fff");
     for (let k = 0; k < 3; k++) flStar(W / 2 + (k - 1) * H * .1, H * .74, H * .04 * (1 + (k < F.pause.stars ? .1 * Math.sin(t * 5 + k) : 0)), k < F.pause.stars);
     if (F.txt.next) flText(F.txt.next, W / 2, H * .64, H * .05, "#E1F5FE"); g.restore(); }

@@ -658,7 +658,7 @@ function flightStart(m, now) {
   const seasons = FL_SEASONS.map((_, i) => FL_SEASONS[(first + i) % 4]); // this season first, then the other three
   seasons.forEach((ss, i) => FL_SEASONS_OF[seed * 4 + i] = ss);
   const c = flCourse(seed, 0);
-  FLIGHT = { b: m.b, leaf: !!m.leaf, txt: m.txt || {}, seed, seasons, leg: 0, season: seasons[0], legsWon: 0, lives: 3, lifeTaken: false, nc: 0, shield: 0, score: 0, legScore0: 0, combo: 0, boost: 0, pops: [], trail: [], stars: [], legHits: 0, legNectar: 0, legSeen: 0, music: 0, wind: 0,
+  FLIGHT = { b: m.b, leaf: !!m.leaf, txt: m.txt || {}, seed, seasons, leg: 0, season: seasons[0], legsWon: 0, lives: 3, lifeTaken: false, nc: 0, shield: 0, score: 0, legScore0: 0, combo: 0, boost: 0, pops: [], sips: [], bump: 0, trail: [], stars: [], legHits: 0, legNectar: 0, legSeen: 0, music: 0, wind: 0,
     obs: c.obs, L: c.L, dist: 0, px: 0, tx: 0, ty: 0, alt: .6, vy: 0, bank: 0, slow: 0, shake: 0, hits: 0, nectar: 0, t0: now, last: now, end: 0, sent: false,
     dots: Array.from({ length: 70 }, () => ({ x: (r() - .5) * 14, z: r() * FL_FAR, c: Math.floor(r() * 4) })) };
   const songs = flNextSongs(); FL_NEXT_SONGS = null; FLIGHT.songs = songs; FLIGHT.song = songs[0];
@@ -678,7 +678,8 @@ function flPop(F, text, color, big) { F.pops.push({ t: F.last, text, color: colo
 function flHit(o) { const F = FLIGHT; if (o.hit || F.crash || F.end || F.pause) return; o.hit = true;
   if (o.k === "nectar" || o.k === "gold") { const gold = o.k === "gold", n = gold ? 5 : 1; F.combo += n; F.legNectar += n;
     const m = Math.min(3, 1 + Math.floor(F.combo / 4)); F.nectar += n; F.score += 10 * n * m; flCue(gold ? "gold" : "honey", F); play(gold ? "chime" : "toc", gold ? .4 : .3);
-    if (gold) { F.shield = F.last + 6; F.nc = 0; flPop(F, "+" + 50 * m, "#FFD54F", true); }
+    F.sips.push({ t: F.last, gold, m, pts: 10 * n * m, d: Array.from({ length: gold ? 18 : 6 + 3 * m }, () => ({ a: Math.random() * TAU, v: .3 + Math.random() * .5, r: .6 + Math.random() * .6 })) }); // what you see when you sip
+    if (gold) { F.shield = F.last + 6; F.nc = 0; }
     else { if (++F.nc >= 3) { F.nc = 0; F.shield = F.last + 6; flCue("shield", F); } if (m > 1 && F.combo % 4 === 0) flPop(F, "x" + m, "#FF8A65", true); } // every 3 drops: a 6 s shield; combo x2 x3
     return; }
   if (o.k === "ring") { F.boost = F.last + 1.6; F.score += 25; flCue("ring", F); flPop(F, "+25", "#B9F6CA"); return; }
@@ -1085,9 +1086,25 @@ function flightDraw(t) {
     g.fillStyle = "rgba(255,255,255,.5)"; g.fillRect(bx - H * .06, by + rr + H * .01, H * .12, H * .012); g.fillStyle = "#81D4FA"; g.fillRect(bx - H * .06, by + rr + H * .01, H * .12 * left / 6, H * .012); }
   if (F.burst) { const a = t - F.burst.t; if (a > 1.2) F.burst = null; else for (const p of F.burst.bits) { const d = p.v * a * H * 1.3, x = bx + Math.cos(p.a) * d * 1.4, y = by - H * .05 + Math.sin(p.a) * d + a * a * H * .3;
       g.save(); g.globalAlpha = Math.max(0, 1 - a / 1.2); g.translate(x, y); g.rotate(p.spin * a); g.fillStyle = p.c; g.beginPath(); g.ellipse(0, 0, p.r * H * 1.4, p.r * H * .7, 0, 0, TAU); g.fill(); g.restore(); } }
+  // honey sipped: golden flash around the butterfly, drops bursting out, a drop that flies to the counter with its points
+  const im = SPR.fl_nectar, ih = H * .08, sx0 = W * .03 + (im ? ih * im.width / im.height / 2 : ih * .4), sy0 = H * .04 + ih / 2;
+  F.sips = F.sips.filter(q => t - q.t < 1.1);
+  for (const q of F.sips) { const a = t - q.t, big = q.gold ? 1.8 : 1 + (q.m - 1) * .25; if (q.sx == null) { q.sx = bx; q.sy = by - H * .04; }
+    g.save();
+    if (a < .45) { const k = a / .45, gl = g.createRadialGradient(bx, by - H * .04, 0, bx, by - H * .04, H * .16 * big);
+      gl.addColorStop(0, `rgba(255,236,140,${.75 * (1 - k)})`); gl.addColorStop(1, "rgba(255,193,7,0)"); g.fillStyle = gl; g.fillRect(bx - H * .2 * big, by - H * .24 * big, H * .4 * big, H * .4 * big);
+      g.strokeStyle = `rgba(255,160,0,${1 - k})`; g.lineWidth = H * .012 * (1 - k) + 1; g.beginPath(); g.ellipse(bx, by - H * .04, H * (.04 + k * .14) * big * 1.3, H * (.04 + k * .14) * big, 0, 0, TAU); g.stroke(); }
+    for (const p of q.d) { const d = p.v * a * H * .5 * big, x = bx + Math.cos(p.a) * d * 1.3, y = by - H * .04 + Math.sin(p.a) * d + a * a * H * .35, r = H * .016 * p.r * big * Math.max(0, 1 - a / 1.1);
+      g.globalAlpha = Math.max(0, 1 - a / 1.1); g.fillStyle = q.gold ? "#FFD54F" : "#FFB300"; g.beginPath(); g.arc(x, y, r, 0, TAU); g.moveTo(x - r, y); g.quadraticCurveTo(x, y - r * 2.6, x + r, y); g.fill(); g.strokeStyle = "#B26A00"; g.lineWidth = Math.max(1, r * .25); g.stroke();
+      g.fillStyle = "rgba(255,255,255,.8)"; g.beginPath(); g.arc(x - r * .35, y - r * .3, r * .3, 0, TAU); g.fill(); }
+    if (a < .8) { const k = a / .8, e = k * k * (3 - 2 * k), x = q.sx + (sx0 - q.sx) * e, y = q.sy + (sy0 - q.sy) * e - Math.sin(k * Math.PI) * H * .05;
+      g.globalAlpha = 1; if (im) { const h = H * .09 * (q.gold ? 1.4 : 1) * (1 - k * .45); g.drawImage(im, x - h * im.width / im.height / 2, y - h / 2, h * im.width / im.height, h); }
+      g.globalAlpha = Math.min(1, (1 - k) * 3); flText("+" + q.pts, x + H * .09, y, H * .055 * (q.gold ? 1.3 : 1), q.gold ? "#FFD54F" : "#FFE082"); }
+    else if (q.bumped == null) { q.bumped = 1; F.bump = t; }
+    g.restore(); }
   // score: nectar drops (top left) and the way to the arch (top)
-  const im = SPR.fl_nectar, ih = H * .08; if (im) g.drawImage(im, W * .03, H * .04, ih * im.width / im.height, ih);
-  flText(String(F.nectar), W * .03 + ih * .95, H * .04 + ih / 2, H * .06, "#FFE082", "left");
+  const bu = t - F.bump < .3 ? 1 + .35 * Math.sin((t - F.bump) / .3 * Math.PI) : 1; if (im) { const w0 = ih * im.width / im.height, w = w0 * bu, h = ih * bu; g.drawImage(im, W * .03 + (w0 - w) / 2, H * .04 + (ih - h) / 2, w, h); }
+  flText(String(F.nectar), W * .03 + ih * .95, H * .04 + ih / 2, H * .06 * bu, "#FFE082", "left");
   flText(String(Math.floor(F.score)), W * .03, H * .2, H * .045, "#fff", "left");
   { const m = Math.min(3, 1 + Math.floor(F.combo / 4)); if (m > 1) flText("x" + m, W * .03 + H * .2, H * .2, H * .045, "#FF8A65", "left"); }
   F.pops = F.pops.filter(q => t - q.t < 1.2); for (const q of F.pops) { const a = t - q.t; g.save(); g.globalAlpha = Math.min(1, (1.2 - a) * 3); flText(q.text, bx, by - H * .12 - a * H * .12, H * (q.big ? .07 : .05) * (1 + Math.max(0, .3 - a)), q.color); g.restore(); }

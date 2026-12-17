@@ -159,6 +159,23 @@ function meadowLive(t, night, ss) {
     g.fillStyle = `rgba(255,245,157,${.3 * gl})`; g.beginPath(); g.arc(x, y, 18, 0, TAU); g.fill(); g.fillStyle = `rgba(255,249,196,${.4 + .6 * gl})`; g.beginPath(); g.arc(x, y, 4, 0, TAU); g.fill(); } }
 }
 
+// ---------- legendary trails (same as drawLegendTrail in PetArt.kt): Fenice fire, Cometa stars, Cristallo ice ----------
+const LTRAIL = {};
+function lDot(x, y, r, c) { g.fillStyle = c; g.beginPath(); g.arc(x, y, Math.max(.5, r), 0, TAU); g.fill(); }
+function lStar(x, y, r, c) { g.fillStyle = c; g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); }
+function legendTrail(s, pts, r, t) {
+  const n = Math.max(1, pts.length);
+  pts.forEach((p, k) => { const a = 1 - k / n, j = Math.sin(t * 7 + k * 1.7);
+    if (s === 16) { const x = p.x + j * r * .12, y = p.y - k * r * .05;
+      lDot(x, y, r * (.24 * a + .05), `rgba(255,111,0,${.3 * a})`); lDot(x, y, r * (.09 * a + .03), `rgba(255,241,118,${.9 * a})`);
+      if (k % 3 === 1) lDot(x + r * .25 * j, y + r * .12, r * .05, `rgba(229,57,53,${.8 * a})`); }
+    else if (s === 17) { lDot(p.x, p.y, r * (.22 * a + .04), `rgba(128,222,234,${.28 * a})`); if (k % 2 === 0) lStar(p.x, p.y + j * r * .1, r * (.13 * a + .04), `rgba(255,255,255,${.95 * a})`); }
+    else { if (k % 2 === 0) { const sz = r * (.16 * a + .05); g.save(); g.translate(p.x, p.y); g.rotate((t * 90 + k * 40) * Math.PI / 180);
+        g.fillStyle = `rgba(179,229,252,${.85 * a})`; g.beginPath(); g.moveTo(0, -sz); g.lineTo(sz * .55, 0); g.lineTo(0, sz); g.lineTo(-sz * .55, 0); g.closePath(); g.fill();
+        lDot(0, 0, sz * .25, `rgba(255,255,255,${a})`); g.restore(); }
+      lDot(p.x, p.y, r * .18 * a, `rgba(225,245,254,${.2 * a})`); } });
+}
+
 // ---------- butterflies (same shapes as the app) ----------
 function butterfly(b, flap, cx, cy, m, t) {
   const r = rng(b.seed);
@@ -1384,6 +1401,8 @@ function draw(now) {
     if (GLOW && GLOW.i === i) { const pu = .5 + .5 * Math.sin(t * 4), rr = m * (.75 + .12 * pu), c = GLOW.gold ? "255,201,60" : "229,57,53"; // today's flight butterfly
       g.save(); g.globalAlpha = f.alpha; g.fillStyle = `rgba(${c},${.22 + .15 * pu})`; g.beginPath(); g.arc(f.x, f.y, rr, 0, TAU); g.fill();
       g.strokeStyle = `rgba(${c},.95)`; g.lineWidth = m * .07; g.stroke(); g.restore(); }
+    if (b.s >= 16 && b.s <= 18) { const tr = LTRAIL[i] = (LTRAIL[i] || []); tr.unshift({ x: f.x, y: f.y }); if (tr.length > 9) tr.length = 9; // legendary: its own trail
+      if (f.spot < 0) { g.save(); g.globalAlpha = f.alpha; legendTrail(b.s, tr.slice(1), m * .75, t); g.restore(); } }
     g.save(); g.globalAlpha = f.alpha; g.translate(f.x, f.y); g.rotate(f.tilt); g.translate(-f.x, -f.y);
     butterfly(b, f.flap, f.x, f.y, f.spot >= 0 ? m * .7 : m, t); g.restore(); });
   if (d.pet && d.pet.name) { g.font = `600 ${Math.round(H * .04)}px "Google Sans", Roboto, sans-serif`; g.fillStyle = "#fff"; g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 12; g.textAlign = "left"; g.textBaseline = "alphabetic";

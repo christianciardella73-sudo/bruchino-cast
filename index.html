@@ -75,7 +75,7 @@ function showErr(e) { STAT.err = String(e && e.message || e); const m = String(e
 addEventListener("error", e => showErr(e.error || e.message));
 let GOT = 0; // time the first garden arrived
 let NECTAR = null, BIRTH = null, JOY = -99, ROOMCLOSE = null, MSG = null, LEAVES = [], ANT = null; // Mimì: leaflets [i, x, depth], trip {i, t0}
-const SFX = {toc: "sfx/toc.wav", boing: "sfx/boing.wav", snore: "sfx/snore.wav", chime: "sfx/chime.wav", heart: "sfx/heart.wav", crack: "sfx/crack.wav", giggle: "sfx/giggle.wav", no: "sfx/no.wav"};
+const SFX = {toc: "sfx/toc.wav", boing: "sfx/boing.wav", snore: "sfx/snore.wav", chime: "sfx/chime.wav", heart: "sfx/heart.wav", crack: "sfx/crack.wav", giggle: "sfx/giggle.wav", no: "sfx/no.wav", select: "sfx/select.wav", ant: "sfx/ant.wav", ladybug: "sfx/ladybug.wav", bee: "sfx/bee.wav", snail: "sfx/snail.wav", leaf_win: "sfx/leaf_win.wav", leaf_done: "sfx/leaf_done.wav"};
 // ---------- sounds (the app's own) ----------
 let AC = null; const BUF = {};
 function sfxInit() { try { const A = window.AudioContext || window.webkitAudioContext; // big buffers: no crackles when drawing keeps the CPU busy
@@ -1495,14 +1495,14 @@ function onMsg(m) { const now = (performance.now() - T0) / 1000; STAT.data++;
       else if (m.type === "room") { // a decoration's little scene, driven by the phone
         if (!m.id) { if (ROOM) ROOMCLOSE = { id: ROOM.id, st: ROOM.st, t: now }; ROOM = null; }
         else { loadRoom(m.id); ROOM = { id: m.id, st: m.st || {}, open: ROOM && ROOM.id === m.id ? ROOM.open : now };
-          const R = ROOMS[m.id]; if (m.tap && R && R.hot) { const h = R.hot.find(x => x.id === m.tap); if (h && h.sfx) play(h.sfx, .8); } } }
+          const R = ROOMS[m.id]; if (m.tap && R && R.hot) { const h = R.hot.find(x => x.id === m.tap); if (h && h.sfx) play(h.sfx === "chime" ? "select" : h.sfx, .8); } } }
       else if (m.type === "flight") { if (!GOT) GOT = now; flightStart(m, now); }
       else if (m.type === "steer") { if (FLIGHT) flWiggle(FLIGHT, +m.x || 0, now); if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, .5 + (+m.x || 0) * .5)); FLIGHT.ty = Math.max(-1, Math.min(1, +m.y || 0)); } }
       else if (m.type === "glow") { GLOW = m.i >= 0 ? { i: m.i, gold: !!m.gold } : null; if (GLOW) setTimeout(() => flPrepare(flNextSongs()[0]), 3000); } // ready before the flight
       else if (m.type === "flight_stop") { if (FLIGHT) flMusic(FLIGHT, false); FLIGHT = null; }
-      else if (m.type === "msg") { MSG = { text: m.text, t: now }; play("chime", .8); }
+      else if (m.type === "msg") { MSG = { text: m.text, t: now }; const k = m.sfx == null ? "chime" : m.sfx; if (k) setTimeout(() => play(k, .8), k === "chime" ? 0 : 280); }
       else if (m.type === "leaves") LEAVES = m.spots || [];
-      else if (m.type === "friend") { FRIEND[m.id] = m.t0; play(m.id === "ladybug" ? "chime" : "heart", .7); }
+      else if (m.type === "friend") { FRIEND[m.id] = m.t0; play(BUF[m.id] ? m.id : "heart", .7); }
       else if (m.type === "ant") { ANT = { i: m.i, t0: m.t0 }; play("toc", .7); }
       else if (m.type === "pet") { JOY = now; play("giggle"); setTimeout(() => play("heart", .7), 250); }                                     // the pet on the perch was tapped
       else if (m.type === "birth") { BIRTH = { b: m.b, t: now }; // the cocoon beats, cracks open, the butterfly lands

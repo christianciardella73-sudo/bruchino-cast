@@ -1064,8 +1064,8 @@ function flRecord(score) { // best of the day and of all time, kept on this TV
 function flStar(x, y, r, fill) { g.beginPath(); for (let j = 0; j < 10; j++) { const rr = j % 2 ? r * .45 : r, a = -Math.PI / 2 + j * Math.PI / 5; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath();
   g.fillStyle = fill ? "#FFD54F" : "rgba(255,255,255,.3)"; g.fill(); g.lineWidth = r * .12; g.strokeStyle = "rgba(120,80,0,.6)"; g.stroke(); }
 /** Easter egg menus, only during the 3-2-1 countdown (it waits while a menu is open):
- *  phone tilted forward and back once (remote/keys: up then down) → choose who flies: your butterfly or one of 5 pilots;
- *  tilted left and right once (left then right; only before the first season) → choose the world you start from, the other
+ *  phone shaken forward and back 3 times (remote/keys: up-down-up-down) → choose who flies: your butterfly or one of 5 pilots;
+ *  shaken left and right 3 times (left-right-left-right; only before the first season) → choose the world you start from, the other
  *  seasons follow in order and the leaf is won as usual. In the menu: left/right = one box (held: one every 0.5 s),
  *  forward/back (up/down) = confirm; after 8 s without moving the highlighted box is taken. Only icons: no texts to translate. */
 const FL_MENU_IDLE = 8;
@@ -1084,9 +1084,10 @@ function flMenuPick(F, now) { const M = F.menu; F.menu = null; F.gest = null;
 /** Phone (steer x, y from -1 to 1). */
 function flTilt(F, x, y, now) { const M = F.menu;
   if (!M) { if (!flMenuOk(F, now)) { F.gest = null; return; }
-    const G = F.gest || (F.gest = { y: 0, x: 0, ty: 0, tx: 0 }), sy = y > .5 ? 1 : y < -.5 ? -1 : 0, sx = x > .55 ? 1 : x < -.55 ? -1 : 0;
-    if (sy && sy !== G.y) { if (G.y && now - G.ty < 1.2) return flMenuOpen(F, "pilot", now); G.y = sy; G.ty = now; } // one way, then the other
-    if (sx && sx !== G.x) { if (G.x && now - G.tx < 1.2 && F.leg === 0) return flMenuOpen(F, "world", now); G.x = sx; G.tx = now; }
+    const G = F.gest || (F.gest = { y: 0, x: 0, ty: 0, tx: 0, ny: 0, nx: 0 }), sy = y > .5 ? 1 : y < -.5 ? -1 : 0, sx = x > .55 ? 1 : x < -.55 ? -1 : 0;
+    // 3 shakes in a row = 6 swings, each within 1.2 s of the one before
+    if (sy && sy !== G.y) { G.ny = G.y && now - G.ty < 1.2 ? G.ny + 1 : 1; G.y = sy; G.ty = now; if (G.ny >= 6) return flMenuOpen(F, "pilot", now); }
+    if (sx && sx !== G.x) { G.nx = G.x && now - G.tx < 1.2 ? G.nx + 1 : 1; G.x = sx; G.tx = now; if (G.nx >= 6 && F.leg === 0) return flMenuOpen(F, "world", now); }
     return; }
   if (!M.armed) { if (Math.abs(x) < .3 && Math.abs(y) < .3) M.armed = true; return; } // first back to level after the opening gesture
   if (Math.abs(y) > .5 && Math.abs(y) > Math.abs(x)) { M.conf = M.conf || now; if (now - M.conf > .35) flMenuPick(F, now); return; } M.conf = 0;
@@ -1097,9 +1098,8 @@ function flKeys(F, x, y, now) { const P = F.kp || (F.kp = { x, y, t: -9, dir: ""
   let dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "R" : "L") : Math.abs(dy) > 0 ? (dy > 0 ? "D" : "U") : x <= 0 ? "L" : x >= 1 ? "R" : y <= 0 ? "U" : y >= 1 ? "D" : "";
   if (!dir) return; const press = dir !== P.dir || now - P.t > .15; P.t = now; P.dir = dir; const M = F.menu;
   if (!M) { if (!flMenuOk(F, now)) { P.seq = []; return; } if (!press) return;
-    P.seq = P.seq.filter(q => now - q.t < 1.2).concat({ d: dir, t: now }).slice(-2); const [p1, p2] = P.seq;
-    if (p2 && p1.d + p2.d === "UD" || p2 && p1.d + p2.d === "DU") flMenuOpen(F, "pilot", now, true);
-    else if (p2 && (p1.d + p2.d === "LR" || p1.d + p2.d === "RL")) flMenuOpen(F, "world", now, true);
+    const last = P.seq[P.seq.length - 1]; if (!last || now - last.t > 1.2) P.seq = []; P.seq = P.seq.concat({ d: dir, t: now }).slice(-4); // up-down-up-down or left-right-left-right
+    const q = P.seq.map(e => e.d).join(""); if (q === "UDUD" || q === "DUDU") flMenuOpen(F, "pilot", now, true); else if (q === "LRLR" || q === "RLRL") flMenuOpen(F, "world", now, true);
     if (F.menu) P.seq = []; return; }
   if (dir === "U" || dir === "D") { if (press) flMenuPick(F, now); return; }
   const d = dir === "R" ? 1 : -1; if (press || now >= M.next) { M.next = now + .5; flMenuMove(F, d, now); } }

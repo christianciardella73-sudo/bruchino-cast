@@ -75,7 +75,7 @@ function showErr(e) { STAT.err = String(e && e.message || e); const m = String(e
 addEventListener("error", e => showErr(e.error || e.message));
 let GOT = 0; // time the first garden arrived
 let NECTAR = null, BIRTH = null, JOY = -99, ROOMCLOSE = null, MSG = null, LEAVES = [], ANT = null; // Mimì: leaflets [i, x, depth], trip {i, t0}
-const SFX = {toc: "sfx/toc.wav", boing: "sfx/boing.wav", snore: "sfx/snore.wav", chime: "sfx/chime.wav", heart: "sfx/heart.wav", crack: "sfx/crack.wav", giggle: "sfx/giggle.wav", no: "sfx/no.wav", select: "sfx/select.wav", ant: "sfx/ant.wav", ladybug: "sfx/ladybug.wav", bee: "sfx/bee.wav", snail: "sfx/snail.wav", leaf_win: "sfx/leaf_win.wav", leaf_done: "sfx/leaf_done.wav"};
+const SFX = {toc: "sfx/toc.wav", boing: "sfx/boing.wav", snore: "sfx/snore.wav", chime: "sfx/chime.wav", heart: "sfx/heart.wav", crack: "sfx/crack.wav", giggle: "sfx/giggle.wav", no: "sfx/no.wav", select: "sfx/select.wav", ant: "sfx/ant.wav", ladybug: "sfx/ladybug.wav", bee: "sfx/bee.wav", snail: "sfx/snail.wav", leaf_win: "sfx/leaf_win.wav", leaf_done: "sfx/leaf_done.wav", pilot: "sfx/pilot.wav"};
 // ---------- sounds (the app's own) ----------
 let AC = null; const BUF = {};
 function sfxInit() { try { const A = window.AudioContext || window.webkitAudioContext; // big buffers: no crackles when drawing keeps the CPU busy
@@ -714,7 +714,7 @@ function frame(now) {
 // ends the flight: the butterfly slows down and shakes. At the end the flower arch, then the leaf trophy (or the finish).
 let FLIGHT = null, CCTX = null, GLOW = null; // GLOW: today's flight butterfly in the garden {i, gold}
 ["fl_nectar", "fl_leaf", "fl_arch", "fl_log", "fl_branch", "fl_web", "fl_mushroom", "fl_rock", "fl_grass", "fl_bfly", "fl_life", "fl_shield",
-  "fl_ring_spring", "fl_ring_summer", "fl_ring_autumn", "fl_ring_winter", "fl_mv_bird_u", "fl_mv_bird_d", "fl_mv_bee_u", "fl_mv_bee_d", "fl_mv_leaf", "fl_mv_snowball"].concat(
+  "fl_ring_spring", "fl_ring_summer", "fl_ring_autumn", "fl_ring_winter", "fl_mv_bird_u", "fl_mv_bird_d", "fl_mv_bee_u", "fl_mv_bee_d", "fl_mv_leaf", "fl_mv_snowball"].concat([1, 2, 3, 4, 5].flatMap(n => ["fl_pilot" + n + "a", "fl_pilot" + n + "b"]), Array.from({ length: 19 }, (_, i) => "fl_b_" + i),
   ...["summer", "autumn", "winter"].map(ss => ["log", "branch", "web", "mushroom", "rock", "special"].map(k => "fl_" + k + "_" + ss)))
   .forEach(n => { const im = new Image(); im.onload = () => SPR[n] = im; im.src = "img/" + n + ".webp"; });
 /** The obstacle picture for the season of this leg (snowman in winter, pumpkin in autumn…), else the spring one. */
@@ -760,7 +760,8 @@ function flightStart(m, now) {
 }
 let FLTINT = null; // the grey butterfly coloured like the chosen one (only if its species has no illustration)
 /** The flying butterfly: its own illustrated species (golden if golden), as in the garden; the grey one tinted only as a fallback. */
-function flTint(b) { const sp = SPR["b_" + b.s]; if (sp) return b.v === 3 ? tinted(sp, "g" + b.s, "rgba(255,190,20,.6)") : sp;
+function flTint(b) { const back = SPR["fl_b_" + b.s], sp = back || SPR["b_" + b.s]; // in the flight seen from behind (no face), else the album picture
+  if (sp) return b.v === 3 ? tinted(sp, (back ? "gb" : "g") + b.s, "rgba(255,190,20,.6)") : sp;
   const im = SPR.fl_bfly; if (!im || !CACHE_OK) return null; if (FLTINT && FLTINT.k === b.sd) return FLTINT.c;
   const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const x = c.getContext("2d", SOFT);
   x.drawImage(im, 0, 0); x.globalCompositeOperation = "multiply"; const gr = x.createLinearGradient(0, 0, c.width, c.height);
@@ -1069,6 +1070,23 @@ function flWiggle(F, x, now) { if (now - F.t0 >= 3 || F.crash || F.pause || F.en
   if (w.n >= 4) { F.wig = null; F.cheat = true; const i = (F.seasons.indexOf(F.season) + 1) % 4; F.seasons = F.seasons.slice(i).concat(F.seasons.slice(0, i)).map((s2, k, arr) => arr[k]);
     F.leg = 0; F.season = F.seasons[0]; F.songs = F.songs.slice(1).concat(F.songs.slice(0, 1)); F.song = F.songs[0]; F.seasons.forEach((ss, k) => FL_SEASONS_OF[F.seed * 4 + k] = ss); const c = flCourse(F.seed, 0);
     F.obs = c.obs; F.L = c.L; F.dist = 0; F.t0 = now; F.cd = -1; F.music = 0; play("chime", 1); flPop(F, "\u2728", "#E1F5FE", true); } }
+/** Easter egg: nod the phone (forward-back 3 times) during the countdown, or up-down-up-down with the remote/keys/mouse →
+ *  someone else flies instead of the butterfly (leaf glider, leaf plane, Mimì on a dandelion, bubble, riding Bea). Every
+ *  nod brings a different pilot. Only a costume: the flight and the prize stay the same. */
+const FL_PILOTS = ["\u{1F343}", "\u2708\uFE0F", "\u{1F33C}", "\u{1FAE7}", "\u{1F41D}"];
+function flPilotOk(F, now) { return FLIGHT === F && now - F.t0 < 3 && !F.crash && !F.pause && !F.end; }
+function flPilot(F) { let n; do n = 1 + Math.floor(Math.random() * 5); while (n === F.pilot); F.pilot = n; F.nod = null; F.knod = null;
+  play("pilot", 1); flPop(F, FL_PILOTS[n - 1], "#FFF59D", true); }
+/** Phone: the pitch goes past ±0.5 and back, 3 times (6 swings, at most 1.2 s apart). */
+function flNod(F, y, now) { if (!flPilotOk(F, now)) { F.nod = null; return; }
+  const side = y > .5 ? 1 : y < -.5 ? -1 : 0; if (!side) return;
+  const w = F.nod || (F.nod = { side: 0, n: 0, t: now }); if (side !== w.side) { w.n = now - w.t < 1.2 ? w.n + 1 : 1; w.side = side; w.t = now; }
+  if (w.n >= 6) flPilot(F); }
+/** Remote, keys, mouse (pcSteer): up, down, up, down (each move at least 4% of the window, at most 1.2 s apart). */
+function flKeyNod(F, y, now) { if (!flPilotOk(F, now)) { F.knod = null; return; }
+  const k = F.knod || (F.knod = { y, dir: 0, n: 0, t: now }); const d = y - k.y; if (Math.abs(d) < .04) return;
+  const dir = Math.sign(d); k.y = y; if (dir === k.dir) return;
+  k.n = now - k.t < 1.2 ? k.n + 1 : 1; k.dir = dir; k.t = now; if (k.n >= 4) flPilot(F); }
 function flightDraw(t) {
   const F = FLIGHT, dt = Math.min(.05, Math.max(0, t - F.last)); F.last = t;
   if (F.crash && t - F.crash.t >= 1.5) flAfterCrash(F); // the crash is over: back to the start (before reading it below)
@@ -1174,16 +1192,17 @@ function flightDraw(t) {
   // a trail of sparkles behind it (golden with the boost)
   if (go && !F.end) F.trail.push({ x: bx, y: by + H * .03, t }); F.trail = F.trail.filter(q => t - q.t < .6);
   for (const q of F.trail) { const a = 1 - (t - q.t) / .6; g.fillStyle = F.boost > t ? `rgba(255,213,79,${a})` : `rgba(255,255,255,${a * .7})`; g.beginPath(); g.arc(q.x + Math.sin(q.t * 40) * H * .01, q.y + (t - q.t) * H * .25, H * .006 * a + 1, 0, TAU); g.fill(); }
-  if (bim && bsc > .16) { const h = H * .3 * me.k * bsc, w = h * bim.width / bim.height; g.save(); g.translate(bx, by + (ca >= 0 ? Math.min(1, ca) ** 2 * H * .12 : 0)); g.rotate(F.bank * .5 + (ca >= 0 ? Math.min(ca, 1.2) * 7 : 0)); if (ca >= 0) { const sc = 1 - Math.min(ca, 1.2) * .25; g.scale(sc, sc); }
+  const pim = F.pilot ? SPR["fl_pilot" + F.pilot + ((t * 5 | 0) % 2 ? "b" : "a")] || SPR["fl_pilot" + F.pilot + "a"] : null, fim = pim || bim; // easter egg pilot (two frames)
+  if (fim && bsc > .16) { const h = H * .3 * me.k * bsc * (pim ? 1.05 : 1), w = h * fim.width / fim.height; g.save(); g.translate(bx, by + (ca >= 0 ? Math.min(1, ca) ** 2 * H * .12 : 0)); g.rotate(F.bank * .5 + (ca >= 0 ? Math.min(ca, 1.2) * 7 : 0)); if (ca >= 0) { const sc = 1 - Math.min(ca, 1.2) * .25; g.scale(sc, sc); }
     // its shadow on the meadow: further below and fainter the higher it flies
     const sy = Math.min(H * .6, proj(F.px, 0, FL_BZ).y - by); g.save(); g.rotate(-F.bank * .5); g.globalAlpha = .28 / (1 + F.alt * 2); g.fillStyle = "#000";
     g.beginPath(); g.ellipse(0, sy, w * .25 / (1 + F.alt), h * .05 / (1 + F.alt), 0, 0, TAU); g.fill(); g.restore();
-    g.rotate(-Math.max(-.25, Math.min(.25, F.vy * .12))); const own = !!SPR["b_" + F.b.s]; g.scale(1, own ? Math.max(.78, Math.min(.98, .88 - F.vy * .06)) : Math.max(.45, Math.min(.8, .62 - F.vy * .1))); if (own) g.scale(.8, .8); if (bk > 0) g.scale(1 - bk * .08, 1 - bk * .3); // forward lean with the boost: head toward the horizon // nose up when climbing, down when diving // seen from behind and above: the body leans forward, head towards the horizon
+    g.rotate(-Math.max(-.25, Math.min(.25, F.vy * .12))); const own = !!pim || !!SPR["fl_b_" + F.b.s] || !!SPR["b_" + F.b.s]; g.scale(1, own ? Math.max(.78, Math.min(.98, .88 - F.vy * .06)) : Math.max(.45, Math.min(.8, .62 - F.vy * .1))); if (own) g.scale(.8, .8); if (bk > 0) g.scale(1 - bk * .08, 1 - bk * .3); // forward lean with the boost: head toward the horizon // nose up when climbing, down when diving // seen from behind and above: the body leans forward, head towards the horizon
     // each wing rotates around the body: up and down, as seen from behind
     // wings beat: the whole butterfly narrows and opens (no split in the middle)
-    g.scale(.55 + .45 * Math.abs(Math.cos(t * 9)), 1);
-    if (bk > 0) for (let j = 2; j >= 1; j--) { g.save(); g.globalAlpha = bk * (.3 - j * .1); g.drawImage(bim, -w / 2, -h / 2 + h * .28 * j, w, h); g.restore(); } // speed ghosts left behind
-    g.drawImage(bim, -w / 2, -h / 2, w, h);
+    if (pim) g.translate(0, Math.sin(t * 5) * h * .03); else g.scale(.55 + .45 * Math.abs(Math.cos(t * 9)), 1); // the pilot bobs, the butterfly beats its wings
+    if (bk > 0) for (let j = 2; j >= 1; j--) { g.save(); g.globalAlpha = bk * (.3 - j * .1); g.drawImage(fim, -w / 2, -h / 2 + h * .28 * j, w, h); g.restore(); } // speed ghosts left behind
+    g.drawImage(fim, -w / 2, -h / 2, w, h);
     g.restore(); }
   else if (bsc > .16) butterfly(F.b, .55 + .45 * Math.abs(flap), bx, by, H * .14 * bsc, t);
   if (ca >= 0) { // the crash: a flash, bits of the obstacle flying off, little stars circling the dizzy butterfly
@@ -1497,7 +1516,7 @@ function onMsg(m) { const now = (performance.now() - T0) / 1000; STAT.data++;
         else { loadRoom(m.id); ROOM = { id: m.id, st: m.st || {}, open: ROOM && ROOM.id === m.id ? ROOM.open : now };
           const R = ROOMS[m.id]; if (m.tap && R && R.hot) { const h = R.hot.find(x => x.id === m.tap); if (h && h.sfx) play(h.sfx === "chime" ? "select" : h.sfx, .8); } } }
       else if (m.type === "flight") { if (!GOT) GOT = now; flightStart(m, now); }
-      else if (m.type === "steer") { if (FLIGHT) flWiggle(FLIGHT, +m.x || 0, now); if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, .5 + (+m.x || 0) * .5)); FLIGHT.ty = Math.max(-1, Math.min(1, +m.y || 0)); } }
+      else if (m.type === "steer") { if (FLIGHT) { flWiggle(FLIGHT, +m.x || 0, now); flNod(FLIGHT, +m.y || 0, now); } if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, .5 + (+m.x || 0) * .5)); FLIGHT.ty = Math.max(-1, Math.min(1, +m.y || 0)); } }
       else if (m.type === "glow") { GLOW = m.i >= 0 ? { i: m.i, gold: !!m.gold } : null; if (GLOW) setTimeout(() => flPrepare(flNextSongs()[0]), 3000); } // ready before the flight
       else if (m.type === "flight_stop") { if (FLIGHT) flMusic(FLIGHT, false); FLIGHT = null; }
       else if (m.type === "msg") { MSG = { text: m.text, t: now }; const k = m.sfx == null ? "chime" : m.sfx; if (k) setTimeout(() => play(k, .8), k === "chime" ? 0 : 280); }
@@ -1512,7 +1531,7 @@ function onMsg(m) { const now = (performance.now() - T0) / 1000; STAT.data++;
 // ---------- Google Play Games on PC: the app opens this page in a WebView (?pc=1) and the mouse steers ----------
 const PC = /[?&]pc=1/.test(location.search);
 const DEMO = PC && /[?&]demo=1/.test(location.search);
-window.pcSteer = (x, y) => { if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, x)); FLIGHT.ty = Math.max(-1, Math.min(1, 1 - 2 * y)); } }; // from the app: mouse hover (fractions of the window)
+window.pcSteer = (x, y) => { if (FLIGHT) { flKeyNod(FLIGHT, y, (performance.now() - T0) / 1000); FLIGHT.tx = Math.max(0, Math.min(1, x)); FLIGHT.ty = Math.max(-1, Math.min(1, 1 - 2 * y)); } }; // from the app: mouse hover (fractions of the window)
 window.bruchinoMsg = j => { try { onMsg(typeof j === "string" ? JSON.parse(j) : j); } catch (err) { showErr(err); } };
 if (PC) {
   const steer = (cx, cy) => { if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, cx / innerWidth)); FLIGHT.ty = Math.max(-1, Math.min(1, 1 - 2 * cy / innerHeight)); } };

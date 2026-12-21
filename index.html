@@ -75,7 +75,7 @@ function showErr(e) { STAT.err = String(e && e.message || e); const m = String(e
 addEventListener("error", e => showErr(e.error || e.message));
 let GOT = 0; // time the first garden arrived
 let NECTAR = null, BIRTH = null, JOY = -99, ROOMCLOSE = null, MSG = null, LEAVES = [], ANT = null; // Mimì: leaflets [i, x, depth], trip {i, t0}
-const SFX = {toc: "sfx/toc.wav", boing: "sfx/boing.wav", snore: "sfx/snore.wav", chime: "sfx/chime.wav", heart: "sfx/heart.wav", crack: "sfx/crack.wav", giggle: "sfx/giggle.wav", no: "sfx/no.wav", select: "sfx/select.wav", ant: "sfx/ant.wav", ladybug: "sfx/ladybug.wav", bee: "sfx/bee.wav", snail: "sfx/snail.wav", leaf_win: "sfx/leaf_win.wav", leaf_done: "sfx/leaf_done.wav", pilot: "sfx/pilot.wav"};
+const SFX = {toc: "sfx/toc.wav", boing: "sfx/boing.wav", snore: "sfx/snore.wav", chime: "sfx/chime.wav", heart: "sfx/heart.wav", crack: "sfx/crack.wav", giggle: "sfx/giggle.wav", no: "sfx/no.wav", select: "sfx/select.wav", ant: "sfx/ant.wav", ladybug: "sfx/ladybug.wav", bee: "sfx/bee.wav", snail: "sfx/snail.wav", leaf_win: "sfx/leaf_win.wav", leaf_done: "sfx/leaf_done.wav", pilot: "sfx/pilot.wav", menu_open: "sfx/menu_open.wav", menu_tick: "sfx/menu_tick.wav", world: "sfx/world.wav"};
 // ---------- sounds (the app's own) ----------
 let AC = null; const BUF = {};
 function sfxInit() { try { const A = window.AudioContext || window.webkitAudioContext; // big buffers: no crackles when drawing keeps the CPU busy
@@ -1063,34 +1063,74 @@ function flRecord(score) { // best of the day and of all time, kept on this TV
   return { best: rec.all, newAll: score > prev && score > 0, newDay: score > prevDay && score > 0 }; }
 function flStar(x, y, r, fill) { g.beginPath(); for (let j = 0; j < 10; j++) { const rr = j % 2 ? r * .45 : r, a = -Math.PI / 2 + j * Math.PI / 5; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath();
   g.fillStyle = fill ? "#FFD54F" : "rgba(255,255,255,.3)"; g.fill(); g.lineWidth = r * .12; g.strokeStyle = "rgba(120,80,0,.6)"; g.stroke(); }
-/** Secret for testing: shake the phone left-right 4 times during the countdown → jump to the next season (no prize then). */
-function flWiggle(F, x, now) { if (now - F.t0 >= 3 || F.crash || F.pause || F.end) { F.wig = null; return; }
-  const side = x > .55 ? 1 : x < -.55 ? -1 : 0; if (!side) return;
-  const w = F.wig || (F.wig = { side: 0, n: 0, t: now }); if (side !== w.side) { w.n = now - w.t < 1.2 ? w.n + 1 : 1; w.side = side; w.t = now; }
-  if (w.n >= 4) { F.wig = null; F.cheat = true; const i = (F.seasons.indexOf(F.season) + 1) % 4; F.seasons = F.seasons.slice(i).concat(F.seasons.slice(0, i)).map((s2, k, arr) => arr[k]);
-    F.leg = 0; F.season = F.seasons[0]; F.songs = F.songs.slice(1).concat(F.songs.slice(0, 1)); F.song = F.songs[0]; F.seasons.forEach((ss, k) => FL_SEASONS_OF[F.seed * 4 + k] = ss); const c = flCourse(F.seed, 0);
-    F.obs = c.obs; F.L = c.L; F.dist = 0; F.t0 = now; F.cd = -1; F.music = 0; play("chime", 1); flPop(F, "\u2728", "#E1F5FE", true); } }
-/** Easter egg: nod the phone (forward-back 3 times) during the countdown, or up-down-up-down with the remote/keys/mouse →
- *  someone else flies instead of the butterfly (leaf glider, leaf plane, Mimì on a dandelion, bubble, riding Bea). Every
- *  nod brings a different pilot. Only a costume: the flight and the prize stay the same. */
-const FL_PILOTS = ["\u{1F343}", "\u2708\uFE0F", "\u{1F33C}", "\u{1FAE7}", "\u{1F41D}"];
-function flPilotOk(F, now) { return FLIGHT === F && now - F.t0 < 3 && !F.crash && !F.pause && !F.end; }
-function flPilot(F) { let n; do n = 1 + Math.floor(Math.random() * 5); while (n === F.pilot); F.pilot = n; F.nod = null; F.knod = null;
-  play("pilot", 1); flPop(F, FL_PILOTS[n - 1], "#FFF59D", true); }
-/** Phone: the pitch goes past ±0.5 and back, 3 times (6 swings, at most 1.2 s apart). */
-function flNod(F, y, now) { if (!flPilotOk(F, now)) { F.nod = null; return; }
-  const side = y > .5 ? 1 : y < -.5 ? -1 : 0; if (!side) return;
-  const w = F.nod || (F.nod = { side: 0, n: 0, t: now }); if (side !== w.side) { w.n = now - w.t < 1.2 ? w.n + 1 : 1; w.side = side; w.t = now; }
-  if (w.n >= 6) flPilot(F); }
-/** Remote, keys, mouse (pcSteer): up, down, up, down (each move at least 4% of the window, at most 1.2 s apart). */
-function flKeyNod(F, y, now) { if (!flPilotOk(F, now)) { F.knod = null; return; }
-  const k = F.knod || (F.knod = { y, dir: 0, n: 0, t: now }); const d = y - k.y; if (Math.abs(d) < .04) return;
-  const dir = Math.sign(d); k.y = y; if (dir === k.dir) return;
-  k.n = now - k.t < 1.2 ? k.n + 1 : 1; k.dir = dir; k.t = now; if (k.n >= 4) flPilot(F); }
+/** Easter egg menus, only during the 3-2-1 countdown (it waits while a menu is open):
+ *  phone tilted forward and back once (remote/keys: up then down) → choose who flies: your butterfly or one of 5 pilots;
+ *  tilted left and right once (left then right; only before the first season) → choose the world you start from, the other
+ *  seasons follow in order and the leaf is won as usual. In the menu: left/right = one box (held: one every 0.5 s),
+ *  forward/back (up/down) = confirm; after 8 s without moving the highlighted box is taken. Only icons: no texts to translate. */
+const FL_MENU_IDLE = 8;
+function flMenuOk(F, now) { return FLIGHT === F && !F.menu && now - F.t0 < 3 && !F.crash && !F.pause && !F.end; }
+function flBgOf(s) { const n = "fl_bg_" + s; if (!FLBG[n]) { FLBG[n] = new Image(); FLBG[n].src = "img/" + n + ".webp"; } const im = FLBG[n]; return im.complete && im.naturalWidth ? im : null; }
+function flMenuOpen(F, kind, now, keys) { if (kind === "world" && F.leg !== 0) return;
+  F.menu = { kind, n: kind === "pilot" ? 6 : 4, sel: kind === "pilot" ? F.pilot || 0 : Math.max(0, FL_SEASONS.indexOf(F.seasons[0])), t: now, act: now, bump: now, armed: !!keys, dir: 0, next: 0, conf: 0 };
+  F.gest = null; play("menu_open", .9); if (kind === "world") FL_SEASONS.forEach(flBgOf); }
+function flMenuMove(F, d, now) { const M = F.menu, s = Math.max(0, Math.min(M.n - 1, M.sel + d)); M.act = now; if (s === M.sel) { play("toc", .25); return; }
+  M.sel = s; M.bump = now; play("menu_tick", .7); if (M.kind === "world") F.season = FL_SEASONS[s]; } // the sky behind already shows the world
+function flMenuPick(F, now) { const M = F.menu; F.menu = null; F.gest = null;
+  if (M.kind === "pilot") { F.pilot = M.sel; play("pilot", 1); }
+  else { F.seasons = FL_SEASONS.map((_, k) => FL_SEASONS[(M.sel + k) % 4]); F.season = F.seasons[0]; F.seasons.forEach((ss, k) => FL_SEASONS_OF[F.seed * 4 + k] = ss);
+    const c = flCourse(F.seed, 0); F.obs = c.obs; F.L = c.L; F.dist = 0; play("world", 1); }
+  flPop(F, "\u2713", "#FFF59D", true); F.t0 = now; F.cd = -1; } // and the 3-2-1 starts again
+/** Phone (steer x, y from -1 to 1). */
+function flTilt(F, x, y, now) { const M = F.menu;
+  if (!M) { if (!flMenuOk(F, now)) { F.gest = null; return; }
+    const G = F.gest || (F.gest = { y: 0, x: 0, ty: 0, tx: 0 }), sy = y > .5 ? 1 : y < -.5 ? -1 : 0, sx = x > .55 ? 1 : x < -.55 ? -1 : 0;
+    if (sy && sy !== G.y) { if (G.y && now - G.ty < 1.2) return flMenuOpen(F, "pilot", now); G.y = sy; G.ty = now; } // one way, then the other
+    if (sx && sx !== G.x) { if (G.x && now - G.tx < 1.2 && F.leg === 0) return flMenuOpen(F, "world", now); G.x = sx; G.tx = now; }
+    return; }
+  if (!M.armed) { if (Math.abs(x) < .3 && Math.abs(y) < .3) M.armed = true; return; } // first back to level after the opening gesture
+  if (Math.abs(y) > .5 && Math.abs(y) > Math.abs(x)) { M.conf = M.conf || now; if (now - M.conf > .35) flMenuPick(F, now); return; } M.conf = 0;
+  const sx = x > .45 ? 1 : x < -.45 ? -1 : 0; if (!sx) { M.dir = 0; return; }
+  if (sx !== M.dir || now >= M.next) { M.dir = sx; M.next = now + .5; flMenuMove(F, sx, now); } }
+/** Remote, keys, finger on the PC (pcSteer: positions from 0 to 1 that move while an arrow is held; at the edge the same value comes again). */
+function flKeys(F, x, y, now) { const P = F.kp || (F.kp = { x, y, t: -9, dir: "", seq: [] }), dx = x - P.x, dy = y - P.y; P.x = x; P.y = y;
+  let dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "R" : "L") : Math.abs(dy) > 0 ? (dy > 0 ? "D" : "U") : x <= 0 ? "L" : x >= 1 ? "R" : y <= 0 ? "U" : y >= 1 ? "D" : "";
+  if (!dir) return; const press = dir !== P.dir || now - P.t > .15; P.t = now; P.dir = dir; const M = F.menu;
+  if (!M) { if (!flMenuOk(F, now)) { P.seq = []; return; } if (!press) return;
+    P.seq = P.seq.filter(q => now - q.t < 1.2).concat({ d: dir, t: now }).slice(-2); const [p1, p2] = P.seq;
+    if (p2 && p1.d + p2.d === "UD" || p2 && p1.d + p2.d === "DU") flMenuOpen(F, "pilot", now, true);
+    else if (p2 && (p1.d + p2.d === "LR" || p1.d + p2.d === "RL")) flMenuOpen(F, "world", now, true);
+    if (F.menu) P.seq = []; return; }
+  if (dir === "U" || dir === "D") { if (press) flMenuPick(F, now); return; }
+  const d = dir === "R" ? 1 : -1; if (press || now >= M.next) { M.next = now + .5; flMenuMove(F, d, now); } }
+/** The menu over the countdown: a row of boxes (pilots or worlds), the chosen one bigger, bouncing, with a golden frame. */
+function flMenuDraw(F, t) { const M = F.menu, e = 1 - (1 - Math.min(1, (t - M.t) / .35)) ** 3, pil = M.kind === "pilot";
+  g.save(); g.fillStyle = `rgba(10,22,45,${.6 * e})`; g.fillRect(0, 0, W, H);
+  const n = M.n, cw = Math.min(W * .78 / (n + (n - 1) * .14), H * (pil ? .27 : .42)), gap = cw * .14, ch = pil ? cw * 1.15 : cw * .62;
+  const x0 = (W - n * cw - (n - 1) * gap) / 2, cy = H * .5 + (1 - e) * H * .25; g.globalAlpha = e;
+  for (let i = 0; i < n; i++) { const on = i === M.sel, bt = t - M.bump, bo = on ? .12 + .1 * Math.max(0, 1 - bt / .35) * Math.sin(bt * 30) : 0;
+    const cx = x0 + i * (cw + gap) + cw / 2, yy = cy + (on ? Math.sin(t * 4) * ch * .03 : 0); g.save(); g.translate(cx, yy); g.scale(1 + bo, 1 + bo);
+    g.globalAlpha = e * (on ? 1 : .7); const r = cw * .14;
+    if (on) { g.fillStyle = "rgba(255,213,79,.35)"; g.beginPath(); g.roundRect(-cw / 2 - cw * .09, -ch / 2 - cw * .09, cw * 1.18, ch + cw * .18, r * 1.4); g.fill(); }
+    g.beginPath(); g.roundRect(-cw / 2, -ch / 2, cw, ch, r); g.fillStyle = pil ? "rgba(255,253,240,.95)" : "#7EC8E3"; g.fill();
+    if (pil) { const im = i === 0 ? flTint(F.b) : SPR["fl_pilot" + i + (on && (t * 5 | 0) % 2 ? "b" : "a")] || SPR["fl_pilot" + i + "a"];
+      if (im) { const s = Math.min(cw * .82 / im.width, ch * .82 / im.height); g.drawImage(im, -im.width * s / 2, -im.height * s / 2 + (on ? Math.sin(t * 6) * ch * .03 : 0), im.width * s, im.height * s); } }
+    else { const im = flBgOf(FL_SEASONS[i]); if (im) { g.save(); g.clip(); const s = Math.max(cw / im.width, ch / im.height); g.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s); g.restore(); } }
+    g.lineWidth = on ? cw * .05 : cw * .02; g.strokeStyle = on ? "#FFD54F" : "rgba(255,255,255,.6)"; g.beginPath(); g.roundRect(-cw / 2, -ch / 2, cw, ch, r); g.stroke();
+    if (on) flText("\u2713", 0, ch / 2 + cw * .2, cw * .2, "#FFD54F");
+    g.restore(); }
+  const ar = .5 + .5 * Math.sin(t * 5); g.globalAlpha = e * (.5 + .5 * ar); // arrows on the sides, the time left below
+  flText("\u25C0", x0 - cw * .35, cy, cw * .28, "#fff"); flText("\u25B6", W - x0 + cw * .35, cy, cw * .28, "#fff");
+  g.globalAlpha = e; flText(pil ? "\u{1F98B}" : "\u{1F30D}", W / 2, cy - ch / 2 - cw * .4, cw * .3, "#fff");
+  const left = Math.max(0, 1 - (t - M.act) / FL_MENU_IDLE), bw = Math.min(W * .4, cw * 3), by = cy + ch / 2 + cw * .5;
+  g.fillStyle = "rgba(255,255,255,.25)"; g.beginPath(); g.roundRect(W / 2 - bw / 2, by, bw, cw * .05, cw * .025); g.fill();
+  g.fillStyle = "#FFD54F"; g.beginPath(); g.roundRect(W / 2 - bw / 2, by, bw * left, cw * .05, cw * .025); g.fill();
+  g.restore(); }
 function flightDraw(t) {
   const F = FLIGHT, dt = Math.min(.05, Math.max(0, t - F.last)); F.last = t;
   if (F.crash && t - F.crash.t >= 1.5) flAfterCrash(F); // the crash is over: back to the start (before reading it below)
   if (F.pause && t - F.pause.t >= 4) flNextLeg(F, t); // the leaf shown: on to the next season
+  if (F.menu) { F.t0 = t; if (t - F.menu.act > FL_MENU_IDLE) flMenuPick(F, t); } // the countdown waits for the menu
   const age = t - F.t0, ca = F.crash ? t - F.crash.t : -1, go = age >= 3 && ca < 0 && !F.pause;
   if (go && !F.end) { const v = flSpeed(F); F.dist += v * dt; F.score += v * dt; F.slow -= dt; F.shake -= dt; if (F.dist >= F.L) flLegDone(F, t); }
   F.wind = F.season === "autumn" ? Math.sin(t * .4) * Math.max(0, Math.sin(t * 1.1)) * 1.4 : 0; // autumn gusts push sideways
@@ -1263,16 +1303,17 @@ function flightDraw(t) {
     if (F.txt.next) flText(F.txt.next, W / 2, H * .64, H * .05, "#E1F5FE"); g.restore(); }
   if (F.again && t - F.again < 2.2 && !F.end) { g.save(); g.globalAlpha = Math.min(1, (2.2 - (t - F.again)) / .5); flText(F.txt.again || "", W / 2, H * .2, H * .07, "#FFCDD2"); g.restore(); }
   // countdown sounds: three beeps and a brighter "go" chord (also after a crash and at each new season)
-  { const c = age < 3 && ca < 0 && !F.pause ? Math.floor(age) : age >= 3 && age < 3.6 && ca < 0 && !F.pause ? 3 : -1;
+  { const c = F.menu ? -2 : age < 3 && ca < 0 && !F.pause ? Math.floor(age) : age >= 3 && age < 3.6 && ca < 0 && !F.pause ? 3 : -1;
     if (c >= 0 && c !== F.cd) flCue("count", F, c);
     F.cd = c; if (age >= 3.6) F.cd = -1; }
   if (age >= 3 && age < 3.7 && ca < 0 && !F.pause) { const k = (age - 3) / .7; g.save(); g.globalAlpha = 1 - k; // the "go" burst
     for (let j = 0; j < 16; j++) { const an = j * TAU / 16; g.strokeStyle = ["#FFD54F", "#FF8A65", "#81D4FA", "#B9F6CA"][j % 4]; g.lineWidth = H * .012; g.beginPath();
       g.moveTo(W / 2 + Math.cos(an) * H * (.05 + k * .3), H * .36 + Math.sin(an) * H * (.05 + k * .3)); g.lineTo(W / 2 + Math.cos(an) * H * (.1 + k * .45), H * .36 + Math.sin(an) * H * (.1 + k * .45)); g.stroke(); }
     flText(F.txt.go || "GO!", W / 2, H * .36, H * (.16 + k * .06), "#FFD54F"); g.restore(); }
-  if (age < 3 && ca < 0) { const n = 3 - Math.floor(age), k = age % 1; g.save(); g.globalAlpha = 1 - k * .6; flText(String(n), W / 2, H * .36, H * (.22 + .1 * (1 - k)), "#fff"); g.restore(); }
+  if (F.menu) flMenuDraw(F, t);
+  else if (age < 3 && ca < 0) { const n = 3 - Math.floor(age), k = age % 1; g.save(); g.globalAlpha = 1 - k * .6; flText(String(n), W / 2, H * .36, H * (.22 + .1 * (1 - k)), "#fff"); g.restore(); }
   if (F.end) { const a = t - F.end;
-    if (!F.sent) { F.sent = true; if (F.lost) { play("no", .6); flCue("lost", F); } else { flCue("win", F); setTimeout(() => play("heart", .8), 900); } toPhone({ type: "flight_end", nectar: F.nectar, hits: F.hits, won: F.legsWon >= 4 && !F.cheat }); F.rec = flRecord(Math.floor(F.score)); if (F.rec.newAll) setTimeout(() => play("chime", 1), 700); }
+    if (!F.sent) { F.sent = true; if (F.lost) { play("no", .6); flCue("lost", F); } else { flCue("win", F); setTimeout(() => play("heart", .8), 900); } toPhone({ type: "flight_end", nectar: F.nectar, hits: F.hits, won: F.legsWon >= 4 }); F.rec = flRecord(Math.floor(F.score)); if (F.rec.newAll) setTimeout(() => play("chime", 1), 700); }
     g.save(); g.globalAlpha = Math.min(1, a / .6); g.fillStyle = "rgba(20,30,10,.35)"; g.fillRect(0, 0, W, H);
     const tr = F.lost ? null : F.leaf && F.legsWon >= 4 ? SPR.fl_leaf : SPR.fl_arch; if (tr) { const h = H * .42 * (1 + .04 * Math.sin(t * 3)), w = h * tr.width / tr.height;
       const gl = g.createRadialGradient(W / 2, H * .38, 0, W / 2, H * .38, h * .8); gl.addColorStop(0, "rgba(255,248,200,.8)"); gl.addColorStop(1, "rgba(255,248,200,0)"); g.fillStyle = gl; g.fillRect(0, 0, W, H);
@@ -1516,7 +1557,7 @@ function onMsg(m) { const now = (performance.now() - T0) / 1000; STAT.data++;
         else { loadRoom(m.id); ROOM = { id: m.id, st: m.st || {}, open: ROOM && ROOM.id === m.id ? ROOM.open : now };
           const R = ROOMS[m.id]; if (m.tap && R && R.hot) { const h = R.hot.find(x => x.id === m.tap); if (h && h.sfx) play(h.sfx === "chime" ? "select" : h.sfx, .8); } } }
       else if (m.type === "flight") { if (!GOT) GOT = now; flightStart(m, now); }
-      else if (m.type === "steer") { if (FLIGHT) { flWiggle(FLIGHT, +m.x || 0, now); flNod(FLIGHT, +m.y || 0, now); } if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, .5 + (+m.x || 0) * .5)); FLIGHT.ty = Math.max(-1, Math.min(1, +m.y || 0)); } }
+      else if (m.type === "steer") { if (FLIGHT) flTilt(FLIGHT, +m.x || 0, +m.y || 0, now); if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, .5 + (+m.x || 0) * .5)); FLIGHT.ty = Math.max(-1, Math.min(1, +m.y || 0)); } }
       else if (m.type === "glow") { GLOW = m.i >= 0 ? { i: m.i, gold: !!m.gold } : null; if (GLOW) setTimeout(() => flPrepare(flNextSongs()[0]), 3000); } // ready before the flight
       else if (m.type === "flight_stop") { if (FLIGHT) flMusic(FLIGHT, false); FLIGHT = null; }
       else if (m.type === "msg") { MSG = { text: m.text, t: now }; const k = m.sfx == null ? "chime" : m.sfx; if (k) setTimeout(() => play(k, .8), k === "chime" ? 0 : 280); }
@@ -1531,7 +1572,7 @@ function onMsg(m) { const now = (performance.now() - T0) / 1000; STAT.data++;
 // ---------- Google Play Games on PC: the app opens this page in a WebView (?pc=1) and the mouse steers ----------
 const PC = /[?&]pc=1/.test(location.search);
 const DEMO = PC && /[?&]demo=1/.test(location.search);
-window.pcSteer = (x, y) => { if (FLIGHT) { flKeyNod(FLIGHT, y, (performance.now() - T0) / 1000); FLIGHT.tx = Math.max(0, Math.min(1, x)); FLIGHT.ty = Math.max(-1, Math.min(1, 1 - 2 * y)); } }; // from the app: mouse hover (fractions of the window)
+window.pcSteer = (x, y) => { if (FLIGHT) { flKeys(FLIGHT, x, y, (performance.now() - T0) / 1000); if (FLIGHT.menu) return; FLIGHT.tx = Math.max(0, Math.min(1, x)); FLIGHT.ty = Math.max(-1, Math.min(1, 1 - 2 * y)); } }; // from the app: mouse hover (fractions of the window)
 window.bruchinoMsg = j => { try { onMsg(typeof j === "string" ? JSON.parse(j) : j); } catch (err) { showErr(err); } };
 if (PC) {
   const steer = (cx, cy) => { if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, cx / innerWidth)); FLIGHT.ty = Math.max(-1, Math.min(1, 1 - 2 * cy / innerHeight)); } };

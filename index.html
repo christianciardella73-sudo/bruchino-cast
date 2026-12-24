@@ -650,7 +650,8 @@ const ACC = { a_hat_straw: ["h", 2.1, 0, -.55], a_hat_wizard: ["h", 1.75, .05, -
   a_glasses_round: ["e", 1.6, 0, -.15], a_glasses_heart: ["e", 1.65, 0, -.15], a_glasses_star: ["e", 1.7, 0, -.15], a_glasses_aviator: ["e", 1.65, 0, -.15],
   a_glasses_leaf: ["e", 1.7, 0, -.17], a_glasses_swirl: ["e", 1.6, 0, -.15], a_glasses_goggles: ["e", 1.7, 0, -.15], a_glasses_pink: ["e", 1.5, 0, -.15],
   a_neck_scarf: ["n", 1.69, -.05, .5], a_neck_bowtie: ["n", 1.30, 0, .5], a_neck_lei: ["n", 1.95, 0, .5], a_neck_bandana: ["n", 1.69, 0, .5], a_neck_medal: ["n", 1.43, 0, .5],
-  a_neck_pearls: ["n", 1.82, 0, .5], a_neck_tie: ["n", 0.78, 0, .5], a_neck_collar: ["n", 1.82, 0, .5], a_neck_cape: ["n", 2.21, 0, .5], a_neck_scarf_blue: ["n", 1.82, 0, .5] };
+  a_neck_pearls: ["n", 1.82, 0, .5], a_neck_tie: ["n", 0.78, 0, .5], a_neck_collar: ["n", 1.82, 0, .5], a_neck_cape: ["n", 2.21, 0, .5], a_neck_scarf_blue: ["n", 1.82, 0, .5],
+  a_hat_daisy: ["h", 1.8, 0, -.42], a_hat_mushroom: ["h", 2.1, 0, -.4], a_neck_lantern: ["n", 1.75, 0, .35], a_earmuffs: ["h", 2.45, 0, .5], a_glasses_rainbow: ["e", 1.7, 0, -.15] };
 const NECK_LIFT = .3, NECK_MAX_H = 1.7;
 function accDraw(id, a, cx, cy, rr) { const im = roomImg(id); if (!im) return; let w = rr * a[1], h = w * im.height / im.width;
   if (a[0] === "n" && h > rr * NECK_MAX_H) { h = rr * NECK_MAX_H; w = h * im.width / im.height; }

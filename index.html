@@ -58,7 +58,7 @@ if (!Path2D.prototype.roundRect) Path2D.prototype.roundRect = function (x, y, w,
 };
 // …and none on the canvas either (Chrome 92: Mi Box)
 if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = Path2D.prototype.roundRect;
-const ROLL = /[?&]roll=1/.test(location.search); // the trial page (prova-inverno.html): straight into the scrolling winter
+const ROLL = /[?&]roll=1/.test(location.search); // the trial page (prova-inverno.html): the running landscape with the frames per second written on it
 let WORST = 0, WLAST = 0, WSHOW = 0; // slowest frame of the last second (scrolling trial)
 let PHONE_H = 800, SLOW = 0; // a phone that cannot keep up gets fewer lines (see frame)
 let W = 1920, H = 1080, DATA = null, T0 = performance.now();
@@ -756,14 +756,17 @@ function flCourse(seed, leg) {
     z += tunnel ? 4.8 : last ? 4.2 + r() : 11 - p * 6.5 + r() * 2; }
   return { obs, L };
 }
-// ---- scrolling landscape, on trial (scorre.js, loaded only when asked for), on the phone only: 5th world of the hidden menu, or ?roll=1. F.roll = chosen, F.rolled = its pictures are here
-const FL_WORLDS = PHONE ? 5 : 4; // the TVs keep the still painting (too slow there: 13-15 fps on the Mira)
- let RLJS = false; const flWorld = i => FL_SEASONS[i] || "winter";
-function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=8"; document.head.appendChild(c); }
-function flRow(F) { const c = flCourse(F.seed, F.leg); F.obs = F.rolled ? rlAir(c, F.seed * 4 + F.leg) : c.obs; F.L = c.L; }
-function rollStart(F, now) { rollLoad(); F.roll = true; F.rolled = false; F.rollT = now; F.seasons = FL_SEASONS.map(() => "winter"); F.season = "winter"; F.seasons.forEach((ss, k) => FL_SEASONS_OF[F.seed * 4 + k] = ss); }
-/** The countdown waits for the pictures (12 s at most, then today's flight). */
-function rollWait(F, t) { if (typeof rlReady === "function" && rlReady()) { F.rolled = true; if (PHONE_H === 800) PHONE_H = 1080; F.dist = 0; flRow(F); F.cd = -1; F.t0 = t; } else if (t - F.rollT < 12) F.t0 = t; else F.roll = false; }
+// ---- the landscape that runs towards us (scorre.js): always on the phone; the TVs keep the still painting (13-15 fps there on the Mira) and load it only from the hidden menu, whose last four worlds (») are the running ones. F.roll = wanted, F.rolled = the pictures of this season are here
+const FL_WORLDS = 8; /** Played on the phone the screen itself tilts: the edges come at about 17 degrees instead of 25, so it stays easy to see. */
+const flFeel = v => Math.max(-1, Math.min(1, v * (PHONE ? 1.5 : 1)));
+let RLJS = false; const flWorld = i => FL_SEASONS[i % 4];
+function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=9"; document.head.appendChild(c); }
+if (PHONE) rollLoad();
+const rollHere = s => typeof rlReady === "function" && rlReady(s);
+function flRow(F) { const c = flCourse(F.seed, F.leg); F.obs = F.rolled ? rlAir(c, F.seed * 4 + F.leg, F.season) : c.obs; F.L = c.L; }
+function rollStart(F, now) { rollLoad(); F.roll = true; F.rolled = false; F.rollT = now; }
+/** The countdown waits for the pictures (6 s at most, then this season is the still one); the next season is asked for meanwhile. */
+function rollWait(F, t) { if (typeof rlLoad === "function") rlLoad(F.season); if (rollHere(F.season)) { F.rolled = true; if (F.seasons[F.leg + 1]) rlLoad(F.seasons[F.leg + 1]); if (PHONE_H === 800) PHONE_H = 1080; F.dist = 0; flRow(F); F.cd = -1; F.t0 = t; } else if (t - F.rollT < 6) F.t0 = t; else F.rollT = 0; }
 function flightStart(m, now) {
   const seed = m.seed || 1, r = rng(seed), first = Math.max(0, FL_SEASONS.indexOf(SEASON));
   const seasons = FL_SEASONS.map((_, i) => FL_SEASONS[(first + i) % 4]); // this season first, then the other three
@@ -772,7 +775,7 @@ function flightStart(m, now) {
   FLIGHT = { b: m.b, leaf: !!m.leaf, txt: m.txt || {}, seed, seasons, leg: 0, season: seasons[0], legsWon: 0, lives: 3, lifeTaken: false, nc: 0, shield: 0, score: 0, legScore0: 0, combo: 0, boost: 0, pops: [], sips: [], bump: 0, trail: [], stars: [], legHits: 0, legNectar: 0, legSeen: 0, music: 0, wind: 0,
     obs: c.obs, L: c.L, dist: 0, px: 0, tx: 0, ty: 0, alt: .6, vy: 0, bank: 0, slow: 0, shake: 0, hits: 0, nectar: 0, t0: now, last: now, end: 0, sent: false,
     dots: Array.from({ length: 70 }, () => ({ x: (r() - .5) * 14, z: r() * FL_FAR, c: Math.floor(r() * 4) })) };
-  if (ROLL) rollStart(FLIGHT, now);
+  if (PHONE) rollStart(FLIGHT, now);
   const songs = flNextSongs(); FL_NEXT_SONGS = null; FLIGHT.songs = songs; FLIGHT.song = songs[0];
   play("chime", .8); flPrepare(songs[0]); // the music of the first season is ready by the end of the countdown
 }
@@ -840,7 +843,7 @@ function flPortal(F, a, t) { const nx = F.seasons[F.leg + 1]; if (!nx) return; c
   for (let i = 0; i < 14; i++) { const an = i * TAU / 14 + t * .8, tw = .5 + .5 * Math.sin(t * 6 + i * 1.7), px = cx + Math.cos(an) * r * 1.08, py = cy + Math.sin(an) * r * 1.08;
     g.fillStyle = i % 2 ? "#FFF59D" : "#FFFFFF"; g.globalAlpha = (1 - ek) * (.4 + .6 * tw); g.beginPath(); g.arc(px, py, H * (.004 + .005 * tw), 0, TAU); g.fill(); }
   g.restore(); }
-function flNextLeg(F, t) { F.pause = null; F.leg++; F.season = F.seasons[F.leg]; F.song = F.songs[F.leg]; flRow(F);
+function flNextLeg(F, t) { F.pause = null; F.leg++; F.season = F.seasons[F.leg]; F.song = F.songs[F.leg]; F.rolled = !!F.roll && rollHere(F.season); if (F.roll && F.seasons[F.leg + 1] && typeof rlLoad === "function") rlLoad(F.seasons[F.leg + 1]); flRow(F);
   F.dist = 0; F.nc = 0; F.shield = 0; F.t0 = t; }
 function flText(t, x, y, size, color, align) { g.font = `800 ${Math.round(size)}px "Google Sans", Roboto, sans-serif`; g.textAlign = align || "center"; g.textBaseline = "middle";
   g.lineWidth = size * .16; g.strokeStyle = "rgba(60,40,20,.55)"; g.lineJoin = "round"; g.strokeText(t, x, y); g.fillStyle = color || "#fff"; g.fillText(t, x, y); }
@@ -1090,15 +1093,14 @@ const FL_MENU_IDLE = 8;
 function flMenuOk(F, now) { return FLIGHT === F && !F.menu && now - F.t0 < 3 && !F.crash && !F.pause && !F.end; }
 function flBgOf(s) { const n = "fl_bg_" + s; if (!FLBG[n]) { FLBG[n] = new Image(); FLBG[n].src = "img/" + n + ".webp"; } const im = FLBG[n]; return im.complete && im.naturalWidth ? im : null; }
 function flMenuOpen(F, kind, now, keys) { if (kind === "world" && F.leg !== 0) return;
-  F.menu = { kind, n: kind === "pilot" ? 6 : FL_WORLDS, sel: kind === "pilot" ? F.pilot || 0 : F.roll ? 4 : Math.max(0, FL_SEASONS.indexOf(F.seasons[0])), t: now, act: now, bump: now, armed: !!keys, dir: 0, next: 0, conf: 0 };
-  F.gest = null; play("menu_open", .9); if (kind === "world") { FL_SEASONS.forEach(flBgOf); if (PHONE) rollLoad(); } }
+  F.menu = { kind, n: kind === "pilot" ? 6 : FL_WORLDS, sel: kind === "pilot" ? F.pilot || 0 : Math.max(0, FL_SEASONS.indexOf(F.seasons[0])) + (F.roll ? 4 : 0), t: now, act: now, bump: now, armed: !!keys, dir: 0, next: 0, conf: 0 };
+  F.gest = null; play("menu_open", .9); if (kind === "world") { FL_SEASONS.forEach(flBgOf); rollLoad(); } }
 function flMenuMove(F, d, now) { const M = F.menu, s = Math.max(0, Math.min(M.n - 1, M.sel + d)); M.act = now; if (s === M.sel) { play("toc", .25); return; }
   M.sel = s; M.bump = now; play("menu_tick", .7); if (M.kind === "world") { F.season = flWorld(s); F.rolled = false; } } // the sky behind already shows the world
 function flMenuPick(F, now) { const M = F.menu; F.menu = null; F.gest = null;
   if (M.kind === "pilot") { F.pilot = M.sel; play("pilot", 1); }
-  else if (M.sel === 4) { rollStart(F, now); play("world", 1); }
   else { F.roll = F.rolled = false; F.seasons = FL_SEASONS.map((_, k) => FL_SEASONS[(M.sel + k) % 4]); F.season = F.seasons[0]; F.seasons.forEach((ss, k) => FL_SEASONS_OF[F.seed * 4 + k] = ss);
-    flRow(F); F.dist = 0; play("world", 1); }
+    flRow(F); F.dist = 0; play("world", 1); if (M.sel > 3) { rollStart(F, now); F.show = true; } }
   flPop(F, "\u2713", "#FFF59D", true); F.t0 = now; F.cd = -1; } // and the 3-2-1 starts again
 /** Phone (steer x, y from -1 to 1). */
 function flTilt(F, x, y, now) { const M = F.menu;
@@ -1134,7 +1136,7 @@ function flMenuDraw(F, t) { const M = F.menu, e = 1 - (1 - Math.min(1, (t - M.t)
     g.beginPath(); g.roundRect(-cw / 2, -ch / 2, cw, ch, r); g.fillStyle = pil ? "rgba(255,253,240,.95)" : "#7EC8E3"; g.fill();
     if (pil) { const im = i === 0 ? flTint(F.b) : SPR["fl_pilot" + i + (on && (t * 5 | 0) % 2 ? "b" : "a")] || SPR["fl_pilot" + i + "a"];
       if (im) { const s = Math.min(cw * .82 / im.width, ch * .82 / im.height); g.drawImage(im, -im.width * s / 2, -im.height * s / 2 + (on ? Math.sin(t * 6) * ch * .03 : 0), im.width * s, im.height * s); } }
-    else { const im = flBgOf(flWorld(i)); if (im) { g.save(); g.clip(); const s = Math.max(cw / im.width, ch / im.height); g.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s); g.restore(); } if (i === 4) flText("\u00BB", ((t * .8) % 1 - .5) * cw * .3, 0, cw * .4, "#FFD54F"); } // the scrolling one
+    else { const im = flBgOf(flWorld(i)); if (im) { g.save(); g.clip(); const s = Math.max(cw / im.width, ch / im.height); g.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s); g.restore(); } if (i > 3) flText("\u00BB", ((t * .8) % 1 - .5) * cw * .3, 0, cw * .4, "#FFD54F"); } // the scrolling one
     g.lineWidth = on ? cw * .05 : cw * .02; g.strokeStyle = on ? "#FFD54F" : "rgba(255,255,255,.6)"; g.beginPath(); g.roundRect(-cw / 2, -ch / 2, cw, ch, r); g.stroke();
     if (on) flText("\u2713", 0, ch / 2 + cw * .2, cw * .2, "#FFD54F");
     g.restore(); }
@@ -1150,13 +1152,13 @@ function flightDraw(t) {
   if (F.crash && t - F.crash.t >= 1.5) flAfterCrash(F); // the crash is over: back to the start (before reading it below)
   if (F.pause && F.txt.tap && !F.pause.ok) F.pause.t = Math.max(F.pause.t, t - 2.4); // played on the phone: wait for a touch in front of the portal (Samsung locks a game nobody touches)
   if (F.pause && t - F.pause.t >= 4) flNextLeg(F, t); // the leaf shown: on to the next season
-  if (F.roll && !F.rolled && !F.menu) rollWait(F, t);
+  if (F.roll && !F.rolled && F.rollT && !F.menu) rollWait(F, t);
   if (F.menu) { F.t0 = t; if (t - F.menu.act > FL_MENU_IDLE) flMenuPick(F, t); } // the countdown waits for the menu
   const age = t - F.t0, ca = F.crash ? t - F.crash.t : -1, go = age >= 3 && ca < 0 && !F.pause;
   if (go && !F.end) { const v = flSpeed(F); F.dist += v * dt; F.score += v * dt; F.slow -= dt; F.shake -= dt; if (F.dist >= F.L) flLegDone(F, t); }
   F.wind = F.season === "autumn" ? Math.sin(t * .4) * Math.max(0, Math.sin(t * 1.1)) * 1.4 : 0; // autumn gusts push sideways
   flMusic(F, go && !F.end);
-  const target = (F.tx - .5) * 7.4 * (F.rolled ? RL_SIDE : 1) + F.wind; F.px += (target - F.px) * Math.min(1, dt * 8); F.bank += ((target - F.px) * .35 - F.bank) * Math.min(1, dt * 6);
+  const target = (F.tx - .5) * 7.4 * (F.rolled ? RL_SIDE : 1) + F.wind * (F.rolled ? RL_SIDE : 1); F.px += (target - F.px) * Math.min(1, dt * 8); F.bank += ((target - F.px) * .35 - F.bank) * Math.min(1, dt * 6);
   // height: the phone tilted forward = down, back = up (like a plane's stick); the camera rides just behind and above
   const ta = Math.max(.08, Math.min(1.8, .6 + F.ty * 1.2)), a0 = F.alt; F.alt += (ta - F.alt) * Math.min(1, dt * 5); F.vy = (F.alt - a0) / Math.max(dt, .001);
   // the camera follows the butterfly only in part, so on screen it really moves: up to the top half, down to the meadow, to the sides
@@ -1166,7 +1168,7 @@ function flightDraw(t) {
   g.save(); g.translate(W / 2 + Math.sin(t * 53) * quake, H * .7 + Math.cos(t * 47) * quake); g.rotate(-F.bank * .12); g.translate(-W / 2, -H * .7); // the whole world banks in the turns
   // background: far away, it barely slides
   const bg = flBg(); if (F.rolled) { rlGround(F, t, proj, cx, ch, hy); rlAt = Math.floor((F.dist + RL_FAR) / RL_CELL); } else if (bg) { const s = 1.3, bw = W * s, bh = H * s; g.drawImage(bg, (W - bw) / 2 - cx * W * .03, (H - bh) / 2 + H * .02 - (ch - .74) * H * .06, bw, bh); }
-  if (F.season === "spring") { g.save(); g.globalAlpha = .28; g.lineWidth = H * .025; ["#FF5252", "#FFB74D", "#FFF176", "#81C784", "#64B5F6", "#BA68C8"].forEach((c, i) => { g.strokeStyle = c; g.beginPath(); g.arc(W * .7 - cx * W * .03, H * .5, H * (.42 - i * .025), Math.PI * 1.05, Math.PI * 1.95); g.stroke(); }); g.restore(); }
+  if (F.season === "spring" && !F.rolled) { g.save(); g.globalAlpha = .28; g.lineWidth = H * .025; ["#FF5252", "#FFB74D", "#FFF176", "#81C784", "#64B5F6", "#BA68C8"].forEach((c, i) => { g.strokeStyle = c; g.beginPath(); g.arc(W * .7 - cx * W * .03, H * .5, H * (.42 - i * .025), Math.PI * 1.05, Math.PI * 1.95); g.stroke(); }); g.restore(); }
   if (F.season === "summer") { g.save(); g.translate(W / 2, hy); for (let k = 0; k < 10; k++) { g.rotate(TAU / 10 + Math.sin(t * .2) * .01); g.fillStyle = "rgba(255,245,200,.07)"; g.beginPath(); g.moveTo(0, 0); g.lineTo(W, -H * .08); g.lineTo(W, H * .08); g.fill(); } g.restore(); }
   if (!bg) { const sg = g.createLinearGradient(0, 0, 0, H); sg.addColorStop(0, "#8FD3FF"); sg.addColorStop(.4, "#E9F7D9"); sg.addColorStop(1, "#7CC25A"); g.fillStyle = sg; g.fillRect(-W, -H, W * 3, H * 3); }
   // the meadow running towards us: small flowers / leaves / snow in perspective
@@ -1231,7 +1233,7 @@ function flightDraw(t) {
   const zA = F.L - F.dist; if (zA > .35 && zA < far) { const p = proj(0, 0, zA), im = SPR.fl_arch; if (F.rolled) g.globalAlpha = rlFade(zA); if (im) { const h = H * 1.1 * 1.5 * p.k, w = h * im.width / im.height; g.drawImage(im, p.x - w / 2, p.y - h, w, h); } }
   g.restore();
   // weather of the season, in front of the world: snow thickening, autumn leaves in the wind, spring drizzle, summer fireflies
-  if (F.rolled) rlSnow(F, t, proj, cx);
+  if (F.rolled) rlAirborne(F, t, proj, cx);
   { const p = Math.min(1, F.dist / F.L), n = F.rolled ? 0 : F.season === "winter" ? 40 + Math.round(p * 80) : F.season === "spring" ? 45 : F.season === "autumn" ? 8 : 26;
     g.save(); const flakes = F.season === "winter"; if (flakes) { g.globalAlpha = .8; g.fillStyle = "#fff"; g.beginPath(); } // all the snowflakes in one shape
     for (let k = 0; k < n; k++) { const fx = ((k * 97.13) % 100) / 100, fy = ((k * 57.7) % 100) / 100;
@@ -1336,7 +1338,7 @@ function flightDraw(t) {
     for (let j = 0; j < 16; j++) { const an = j * TAU / 16; g.strokeStyle = ["#FFD54F", "#FF8A65", "#81D4FA", "#B9F6CA"][j % 4]; g.lineWidth = H * .012; g.beginPath();
       g.moveTo(W / 2 + Math.cos(an) * H * (.05 + k * .3), H * .36 + Math.sin(an) * H * (.05 + k * .3)); g.lineTo(W / 2 + Math.cos(an) * H * (.1 + k * .45), H * .36 + Math.sin(an) * H * (.1 + k * .45)); g.stroke(); }
     flText(F.txt.go || "GO!", W / 2, H * .36, H * (.16 + k * .06), "#FFD54F"); g.restore(); }
-  if (F.rolled) { g.save(); g.font = `700 ${Math.round(H * .035)}px sans-serif`; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillStyle = "#24415F"; g.fillText(FPS + " fps \u00B7 " + WSHOW + " ms \u00B7 " + H + " \u00B7 L" + rlLite, W * .985, H * .975); g.restore(); } // trial: frames per second, the slowest frame, the lines drawn, how much was taken away (L0 = nothing)
+  if (F.rolled && (ROLL || F.show)) { g.save(); g.font = `700 ${Math.round(H * .035)}px sans-serif`; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillStyle = "#24415F"; g.fillText(FPS + " fps \u00B7 " + WSHOW + " ms \u00B7 " + H + " \u00B7 L" + rlLite, W * .985, H * .975); g.restore(); } // trial: frames per second, the slowest frame, the lines drawn, how much was taken away (L0 = nothing)
   if (F.menu) flMenuDraw(F, t);
   else if (age < 3 && ca < 0) { const n = 3 - Math.floor(age), k = age % 1; g.save(); g.globalAlpha = 1 - k * .6; flText(String(n), W / 2, H * .36, H * (.22 + .1 * (1 - k)), "#fff"); g.restore(); }
   if (F.end) { const a = t - F.end;
@@ -1584,7 +1586,7 @@ function onMsg(m) { const now = (performance.now() - T0) / 1000; STAT.data++;
         else { loadRoom(m.id); ROOM = { id: m.id, st: m.st || {}, open: ROOM && ROOM.id === m.id ? ROOM.open : now };
           const R = ROOMS[m.id]; if (m.tap && R && R.hot) { const h = R.hot.find(x => x.id === m.tap); if (h && h.sfx) play(h.sfx === "chime" ? "select" : h.sfx, .8); } } }
       else if (m.type === "flight") { if (!GOT) GOT = now; flightStart(m, now); }
-      else if (m.type === "steer") { if (FLIGHT) flTilt(FLIGHT, +m.x || 0, +m.y || 0, now); if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, .5 + (+m.x || 0) * .5)); FLIGHT.ty = Math.max(-1, Math.min(1, +m.y || 0)); } }
+      else if (m.type === "steer") { if (FLIGHT) flTilt(FLIGHT, +m.x || 0, +m.y || 0, now); if (FLIGHT) { FLIGHT.tx = .5 + flFeel(+m.x || 0) * .5; FLIGHT.ty = flFeel(+m.y || 0); } }
       else if (m.type === "glow") { GLOW = m.i >= 0 ? { i: m.i, gold: !!m.gold } : null; if (GLOW) setTimeout(() => flPrepare(flNextSongs()[0]), 3000); } // ready before the flight
       else if (m.type === "flight_tap") { const P = FLIGHT && FLIGHT.pause; if (P && !P.ok && now - P.t > .6) { P.ok = true; play("menu_tick", .9); } }
       else if (m.type === "flight_stop") { if (FLIGHT) flMusic(FLIGHT, false); FLIGHT = null; }
@@ -1600,7 +1602,7 @@ function onMsg(m) { const now = (performance.now() - T0) / 1000; STAT.data++;
 // ---------- Google Play Games on PC: the app opens this page in a WebView (?pc=1) and the mouse steers ----------
 const PC = /[?&]pc=1/.test(location.search);
 const DEMO = PC && /[?&]demo=1/.test(location.search);
-window.pcSteer = (x, y) => { if (FLIGHT) { flKeys(FLIGHT, x, y, (performance.now() - T0) / 1000); if (FLIGHT.menu) return; FLIGHT.tx = Math.max(0, Math.min(1, x)); FLIGHT.ty = Math.max(-1, Math.min(1, 1 - 2 * y)); } }; // from the app: mouse hover (fractions of the window)
+window.pcSteer = (x, y) => { if (FLIGHT) { flKeys(FLIGHT, x, y, (performance.now() - T0) / 1000); if (FLIGHT.menu) return; FLIGHT.tx = .5 + flFeel(2 * x - 1) * .5; FLIGHT.ty = flFeel(1 - 2 * y); } }; // from the app: mouse hover (fractions of the window)
 window.bruchinoMsg = j => { try { onMsg(typeof j === "string" ? JSON.parse(j) : j); } catch (err) { showErr(err); } };
 if (PC) {
   const steer = (cx, cy) => { if (FLIGHT) { FLIGHT.tx = Math.max(0, Math.min(1, cx / innerWidth)); FLIGHT.ty = Math.max(-1, Math.min(1, 1 - 2 * cy / innerHeight)); } };

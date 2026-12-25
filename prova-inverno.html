@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it"><head><meta charset="utf-8"><title>Bruchino · prova inverno</title><meta name="robots" content="noindex">
+<html lang="it"><head><meta charset="utf-8"><title>Bruchino · prova stagioni</title><meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <style>
   html, body { margin: 0; height: 100%; background: #9BD2FF; overflow: hidden; font-family: Fredoka, system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
@@ -10,9 +10,10 @@
   #start { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4cqh; background: #9BD2FF url(img/fl_bg_winter.webp) center / cover; color: #2C4A6E; text-align: center; }
   h1 { margin: 0; font-size: clamp(22px, 9cqh, 52px); } #start p { margin: 0; font-size: clamp(14px, 5cqh, 24px); font-weight: 600; }
   button { border: 0; border-radius: 999px; font: 700 clamp(18px, 6.5cqh, 30px) Fredoka, system-ui, sans-serif; background: #FB8C00; color: #fff; padding: 3cqh 9cqh; box-shadow: 0 5px 0 #C76A00; cursor: pointer; }
+  #pick { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqh; }
 </style></head><body>
 <div id="stage"><iframe id="game" allow="autoplay"></iframe>
-<div id="start"><h1>Prova: l’inverno che scorre</h1><p>Tieni il telefono di traverso e inclinalo come un volante.<br>In avanti sali, verso di te scendi.</p><button id="go">Vola</button></div>
+<div id="start"><h1>Prova: il mondo che scorre</h1><p>Tieni il telefono di traverso e inclinalo come un volante.<br>In avanti sali, verso di te scendi.</p><div id="pick"><button data-s="spring">Primavera</button><button data-s="summer">Estate</button><button data-s="autumn">Autunno</button><button data-s="winter">Inverno</button></div></div>
 </div>
 <script>
 const $ = id => document.getElementById(id), game = $("game");
@@ -28,9 +29,9 @@ function onMotion(e) { const a = e.accelerationIncludingGravity; if (!a || a.x =
 function feel() { try { const D = window.DeviceMotionEvent, on = () => { removeEventListener("devicemotion", onMotion); addEventListener("devicemotion", onMotion); };
   on(); if (D && D.requestPermission) D.requestPermission().then(on).catch(() => {}); } catch (e) {} }
 // a phone held upright: the page turns itself, the game inside is always wide
-function play() { feel(); ref = NaN; setTimeout(() => { if (felt) level(); }, 1300); // held as it is now = straight; no sensor (a computer): mouse or finger
+function play(season) { feel(); ref = NaN; setTimeout(() => { if (felt) level(); }, 1300); // held as it is now = straight; no sensor (a computer): mouse or finger
   try { const d = document.documentElement, p = d.requestFullscreen && d.requestFullscreen(); p && p.then(() => screen.orientation.lock("landscape").catch(() => {})).catch(() => {}); } catch (e) {}
-  $("start").style.display = "none"; game.src = "index.html?pc=1&phone=1&demo=1&roll=1&season=winter&r=" + Date.now(); }
-$("go").onclick = play;
+  $("start").style.display = "none"; game.src = "index.html?pc=1&phone=1&demo=1&roll=1&season=" + season + "&r=" + Date.now(); }
+document.querySelectorAll("#pick button").forEach(b => b.onclick = () => play(b.dataset.s));
 addEventListener("message", e => { if (e.data && e.data.bruchinoDemo === "end") { $("start").querySelector("h1").textContent = "Ancora un volo?"; $("start").style.display = "flex"; } });
 </script></body></html>

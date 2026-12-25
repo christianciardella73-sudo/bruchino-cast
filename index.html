@@ -758,7 +758,7 @@ function flCourse(seed, leg) {
 }
 // ---- scrolling landscape, on trial (scorre.js, loaded only when asked for): 5th world of the hidden menu, or ?roll=1. F.roll = chosen, F.rolled = its pictures are here
 const FL_WORLDS = 5; let RLJS = false; const flWorld = i => FL_SEASONS[i] || "winter";
-function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=6"; document.head.appendChild(c); }
+function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=7"; document.head.appendChild(c); }
 function flRow(F) { const c = flCourse(F.seed, F.leg); F.obs = F.rolled ? rlAir(c, F.seed * 4 + F.leg) : c.obs; F.L = c.L; }
 function rollStart(F, now) { rollLoad(); F.roll = true; F.rolled = false; F.rollT = now; F.seasons = FL_SEASONS.map(() => "winter"); F.season = "winter"; F.seasons.forEach((ss, k) => FL_SEASONS_OF[F.seed * 4 + k] = ss); }
 /** The countdown waits for the pictures (12 s at most, then today's flight). */
@@ -1230,7 +1230,7 @@ function flightDraw(t) {
   const zA = F.L - F.dist; if (zA > .35 && zA < far) { const p = proj(0, 0, zA), im = SPR.fl_arch; if (F.rolled) g.globalAlpha = rlFade(zA); if (im) { const h = H * 1.1 * 1.5 * p.k, w = h * im.width / im.height; g.drawImage(im, p.x - w / 2, p.y - h, w, h); } }
   g.restore();
   // weather of the season, in front of the world: snow thickening, autumn leaves in the wind, spring drizzle, summer fireflies
-  { const p = Math.min(1, F.dist / F.L), n = F.season === "winter" ? 40 + Math.round(p * 80) : F.season === "spring" ? 45 : F.season === "autumn" ? 8 : 26;
+  { const p = Math.min(1, F.dist / F.L), n = F.rolled ? Math.round((16 + p * 14) / (1 + rlLite * .5)) : F.season === "winter" ? 40 + Math.round(p * 80) : F.season === "spring" ? 45 : F.season === "autumn" ? 8 : 26;
     g.save(); const flakes = F.season === "winter"; if (flakes) { g.globalAlpha = .8; g.fillStyle = "#fff"; g.beginPath(); } // all the snowflakes in one shape
     for (let k = 0; k < n; k++) { const fx = ((k * 97.13) % 100) / 100, fy = ((k * 57.7) % 100) / 100;
       if (F.season === "winter") { const y = ((fy + t * (.12 + (k % 5) * .03)) % 1) * H, x = ((fx + Math.sin(t + k) * .02 - cx * .02 + 10) % 1) * W; const fr = H * (.004 + (k % 4) * .002); g.moveTo(x + fr, y); g.arc(x, y, fr, 0, TAU); }

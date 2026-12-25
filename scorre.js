@@ -6,7 +6,7 @@ function rlReady() { return Object.keys(RL).length === 10; }
 /** The same number for the same row and thing: the scenery needs no list and starts again together with the course. */
 const rlRnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 const RL_SIDE = .7; // the course is this much narrower than today's: the camera follows less sideways (ground and obstacles together) and the butterfly still stays on the screen
-/** A slow screen gets less scenery, one step at a time (0 = everything, 2 = least); it never goes back during the visit, so nothing flickers. */
+/** A slow screen gets fewer clouds and snowflakes, one step at a time (0 = everything, 2 = least); the ground keeps all its snowdrops; it never goes back during the visit, so nothing flickers. */
 let rlLite = 0, rlSlow = 0; function rlPace(fps) { rlSlow = fps > 3 && fps < 26 ? rlSlow + 1 : 0; if (rlSlow >= 3 && rlLite < 2) { rlLite++; rlSlow = 0; } }
 /** Sky, hills, drifting clouds and the snow running under us. */
 function rlGround(F, t, proj, cx, ch, hy) {
@@ -18,7 +18,7 @@ function rlGround(F, t, proj, cx, ch, hy) {
     const px = (((x + t * (.0035 + h * .012)) % sp + sp) % sp - .25) * W - cx * W * .03 * (1 + h) - slide * .6; g.save(); g.translate(px, hy - H * (.4 - y) - hh * .2); g.scale(dir, 1); g.drawImage(c, -w / 2, -hh / 2, w, hh); g.restore(); });
   // the ground, one strip after the other: far ones thin, near ones thick
   const tex = RL.snow, bot = H * 1.18, x0 = -W * .12, wd = W * 1.24; g.fillStyle = "#F3F5FF"; g.fillRect(x0, hy, wd, ch * H * 1.1 / 7 + H * .03); // under the far strips only: the near ones are solid
-  for (let y = hy + ch * H * 1.1 / 18; y < bot;) { const st = Math.max(2, Math.min(H * (.018 + rlLite * .006), (y - hy) * (.055 + rlLite * .012))), z = ch * H * 1.1 / (y + st / 2 - hy), z1 = ch * H * 1.1 / (y + st - hy), z0 = ch * H * 1.1 / (y - hy);
+  for (let y = hy + ch * H * 1.1 / 18; y < bot;) { const st = Math.max(2, Math.min(H * (.018 + rlLite * .004), (y - hy) * (.055 + rlLite * .008))), z = ch * H * 1.1 / (y + st / 2 - hy), z1 = ch * H * 1.1 / (y + st - hy), z0 = ch * H * 1.1 / (y - hy);
     const k = W * .4 / z, u = ((cx + (x0 - W / 2) / k) / RL_TX % 1 + 1) % 1, un = wd / k / RL_TX; // where the strip starts, in patterns, and how many it spans
     const v = ((-(F.dist + z0) / RL_TZ) % 1 + 1) % 1, vh = Math.min(46, Math.max(1, (z0 - z1) / RL_TZ * RL_PX));
     const jump = (z0 - z1) / RL_TZ * RL_PX, lv = jump < 5 ? 0 : jump < 11 ? 1 : jump < 24 ? 2 : 3; // texels skipped from a strip to the next: the smoother version hides them
@@ -34,7 +34,7 @@ function rlRow(F, t, proj, i) { const z = i * RL_CELL - F.dist; if (z < -.7 || z
     g.globalAlpha = Math.min(rlFade(zz), (zz - .5) / .5); g.save(); g.translate(p.x, p.y + hh * .05); if (sway) g.rotate(sway); if (flip) g.scale(-1, 1); g.drawImage(im, lx, 0, lw, im.height >> lv, -w / 2, -hh, w, hh); g.restore(); };
   const R = k => rlRnd(i, k);
   if (R(1) < .4) put(R(2) < .5 ? "drift0" : "drift1", (R(3) - .5) * 17, .3 + R(4) * .25, z + .3, R(5) < .5);
-  for (let k = 0; k < 3 - rlLite; k++) { const q = 30 + k * 6, x = (R(q) - .5) * 13, mid = Math.abs(x) < 3.4; if (R(q + 1) < (mid ? .45 : .95))
+  for (let k = 0; k < 3; k++) { const q = 30 + k * 6, x = (R(q) - .5) * 13, mid = Math.abs(x) < 3.4; if (R(q + 1) < (mid ? .45 : .95))
     put(mid ? "drop2" : R(q + 2) < .45 ? "drop0" : R(q + 2) < .8 ? "drop1" : "drop2", x, mid ? .16 + R(q + 3) * .08 : .36 + R(q + 3) * .32, z + R(q + 4) * .6, R(q + 5) < .5, Math.sin(t * 1.6 + x * 2) * .03); }
 }
 /** Everything painted further away than z (and not drawn yet), far to near: called between one obstacle and the next. */

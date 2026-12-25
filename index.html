@@ -756,11 +756,26 @@ function flCourse(seed, leg) {
     z += tunnel ? 4.8 : last ? 4.2 + r() : 11 - p * 6.5 + r() * 2; }
   return { obs, L };
 }
+// ---- an animal per season at the side of the course, over the still painting and over the running landscape alike (Chris's pictures, cut by cast/scorre/chars.py: resting, stretched in mid-jump, gathered; 1/2, 1/4 and 1/8 beside each).
+// w, h = sizes of the three; tall = height at rest in units; hops = jumps per unit run; up = how high. Only for show: it never hits anybody.
+const FL_WHO = { winter: { n: "hare", w: [247, 352, 258], h: [365, 241, 248], tall: .85, hops: .42, up: .28 }, spring: { n: "hedgehog", w: [314, 332, 316], h: [284, 262, 263], tall: .56, hops: .6, up: .1 },
+  summer: { n: "fox", w: [329, 371, 352], h: [345, 280, 264], tall: .85, hops: .42, up: .24 }, autumn: { n: "squirrel", w: [272, 354, 355], h: [283, 250, 238], tall: .68, hops: .5, up: .24 } };
+Object.values(FL_WHO).forEach(A => { A.im = []; [0, 1, 2].forEach(k => { const im = new Image(); im.onload = () => A.im[k] = im; im.src = "img/fl_c_" + A.n + k + ".webp?v=1"; }); });
+/** The same number for the same place and thing: scenery needs no list and starts again together with the course. */
+const rlRnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+/** Rests by the course; when we come near it runs along with us for a while, then jumps away to the side. One every 41 units. */
+function flPals(F) { const out = []; for (let n = Math.max(0, Math.floor((F.dist - 31) / 41.4)), z; (z = 19.8 + n * 41.4 - F.dist) < 36; n++) { const run = Math.max(0, 7 - z); if (run < 18) out.push({ n, run, z: z + run * .78 }); } return out.sort((a, b) => a.z - b.z); }
+/** Draws those further away than z that are still to be drawn (F.pals, nearest first), so that things nearer to us cover them. */
+function flPalsTo(F, t, proj, z) { while (F.pals.length && F.pals[F.pals.length - 1].z >= z) { const { n, run, z: zz } = F.pals.pop(), A = FL_WHO[F.season], hop = run * A.hops % 1, up = run ? Math.sin(hop * Math.PI) : 0, k = !run ? 0 : up > .4 ? 1 : 2, im = A.im[k];
+  if (!im || zz < .5) continue; const fade = F.rolled ? rlFade(zz) : Math.max(0, Math.min(1, (FL_FAR - zz) / 2.5)), sd = rlRnd(n, 50) < .5 ? -1 : 1, x = sd * ((F.rolled ? 2.9 : 3.8) + run * .1 + Math.max(0, run - 9) ** 1.5 * .3), p = proj(x, 0, zz);
+  const hh = A.tall * A.h[k] / A.h[0] * H * 1.1 * p.k, w = hh * A.w[k] / A.h[k], r = A.tall * .45 * W * .4 * p.k, lv = Math.max(0, Math.min(3, Math.floor(Math.log2(A.h[k] / hh)))); if (!fade || p.x + w < -W * .15 || p.x - w > W * 1.15) continue;
+  let lx = 0; for (let j = 0; j < lv; j++) lx += (A.w[k] >> j) + 4; g.save(); g.globalAlpha = fade * (.24 - up * .12); g.fillStyle = "#33415C"; g.beginPath(); g.ellipse(p.x, p.y, r, r * .16, 0, 0, TAU); g.fill();
+  g.globalAlpha = Math.min(fade, (zz - .5) / .5); g.translate(p.x, p.y + hh * .05 - up * A.up * H * 1.1 * p.k); g.rotate(run ? sd * (.5 - hop) * -.3 : Math.sin(t * 2 + n) * .012); if (sd < 0) g.scale(-1, 1); g.drawImage(im, lx, 0, A.w[k] >> lv, A.h[k] >> lv, -w / 2, -hh, w, hh); g.restore(); } }
 // ---- the landscape that runs towards us (scorre.js): always on the phone; the TVs keep the still painting (13-15 fps there on the Mira) and load it only from the hidden menu, whose last four worlds (») are the running ones. F.roll = wanted, F.rolled = the pictures of this season are here
 const FL_WORLDS = 8; /** Played on the phone the screen itself tilts: the edges come at about 17 degrees instead of 25, so it stays easy to see. */
 const flFeel = v => Math.max(-1, Math.min(1, v * (PHONE ? 1.5 : 1)));
 let RLJS = false; const flWorld = i => FL_SEASONS[i % 4];
-function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=10"; document.head.appendChild(c); }
+function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=11"; document.head.appendChild(c); }
 if (PHONE) rollLoad();
 const rollHere = s => typeof rlReady === "function" && rlReady(s);
 function flRow(F) { const c = flCourse(F.seed, F.leg); F.obs = F.rolled ? rlAir(c, F.seed * 4 + F.leg, F.season) : c.obs; F.L = c.L; }
@@ -1184,7 +1199,7 @@ function flightDraw(t) {
   // obstacles and nectar, far to near
   const far = F.rolled ? RL_FAR : FL_FAR; // scrolling: obstacles, honey and the arch are born further away and slowly
   const vis = F.obs.filter(o => { const z = o.z - F.dist; return z > .35 && z < far; }).sort((a, b) => b.z - a.z);
-  for (const o of vis) { if (F.rolled) rlTo(F, t, proj, o.z - F.dist); const z = o.z - F.dist, fade = F.rolled ? rlFade(z) : Math.min(1, (FL_FAR - z) / 2.5);
+  F.pals = flPals(F); for (const o of vis) { if (F.rolled) rlTo(F, t, proj, o.z - F.dist); flPalsTo(F, t, proj, o.z - F.dist); const z = o.z - F.dist, fade = F.rolled ? rlFade(z) : Math.min(1, (FL_FAR - z) / 2.5);
     g.save(); g.globalAlpha = fade * (o.hit && o.k !== "nectar" ? .45 : 1);
     if (o.k === "nectar") { if (!o.hit) { const p = proj(o.x, o.y, z), im = SPR.fl_nectar, h = H * .2 * p.k * (1 + .08 * Math.sin(t * 6));
       const sh = proj(o.x, 0, z); g.save(); g.globalAlpha *= .18; g.fillStyle = "#000"; g.beginPath(); g.ellipse(sh.x, sh.y, h * .25, h * .07, 0, 0, TAU); g.fill(); g.restore();
@@ -1228,7 +1243,7 @@ function flightDraw(t) {
       else if (o.k === "ring") { if (Math.abs(o.x - F.px) < .38 && Math.abs(o.y - F.alt) < .38) flHit(o); }
       else if (o.k === "mover") { const mp = flMover(o, t); if (Math.abs(mp.x - F.px) < .4 && F.alt > mp.y0 - .1 && F.alt < mp.y1 + .1) flHit(o); }
       else { const K = FLK[o.k]; const up = o.lift || 0; if (Math.abs(o.x - F.px) < K[1] + .1 && F.alt > K[2] + up - .06 && F.alt < K[3] + up + .06) flHit(o); } } }
-  if (F.rolled) rlTo(F, t, proj, -.7);
+  if (F.rolled) rlTo(F, t, proj, -.7); flPalsTo(F, t, proj, -9);
   // the flower arch and the leaf at the end of the course
   const zA = F.L - F.dist; if (zA > .35 && zA < far) { const p = proj(0, 0, zA), im = SPR.fl_arch; if (F.rolled) g.globalAlpha = rlFade(zA); if (im) { const h = H * 1.1 * 1.5 * p.k, w = h * im.width / im.height; g.drawImage(im, p.x - w / 2, p.y - h, w, h); } }
   g.restore();

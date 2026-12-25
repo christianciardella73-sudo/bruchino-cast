@@ -10,11 +10,10 @@
   #start { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4cqh; background: #9BD2FF url(img/fl_bg_winter.webp) center / cover; color: #2C4A6E; text-align: center; }
   h1 { margin: 0; font-size: clamp(22px, 9cqh, 52px); } #start p { margin: 0; font-size: clamp(14px, 5cqh, 24px); font-weight: 600; }
   button { border: 0; border-radius: 999px; font: 700 clamp(18px, 6.5cqh, 30px) Fredoka, system-ui, sans-serif; background: #FB8C00; color: #fff; padding: 3cqh 9cqh; box-shadow: 0 5px 0 #C76A00; cursor: pointer; }
-  #fps { display: none; right: 2cqw; bottom: 2.5cqh; font: 700 16px system-ui, sans-serif; color: #24415F; }
 </style></head><body>
 <div id="stage"><iframe id="game" allow="autoplay"></iframe>
 <div id="start"><h1>Prova: l’inverno che scorre</h1><p>Tieni il telefono di traverso e inclinalo come un volante.<br>In avanti sali, verso di te scendi.</p><button id="go">Vola</button></div>
-<div id="fps"></div></div>
+</div>
 <script>
 const $ = id => document.getElementById(id), game = $("game");
 // ---- the phone as a steering wheel: the same sums as Wheel in FlightScreen.kt (gravity, never the screen's rotation)
@@ -31,9 +30,7 @@ function feel() { try { const D = window.DeviceMotionEvent, on = () => { removeE
 // a phone held upright: the page turns itself, the game inside is always wide
 function play() { feel(); ref = NaN; setTimeout(() => { if (felt) level(); }, 1300); // held as it is now = straight; no sensor (a computer): mouse or finger
   try { const d = document.documentElement, p = d.requestFullscreen && d.requestFullscreen(); p && p.then(() => screen.orientation.lock("landscape").catch(() => {})).catch(() => {}); } catch (e) {}
-  $("start").style.display = "none"; game.src = "prova-inverno-volo.html?pc=1&phone=1&demo=1&season=winter&r=" + Date.now(); $("fps").style.display = "block"; }
+  $("start").style.display = "none"; game.src = "index.html?pc=1&phone=1&demo=1&roll=1&season=winter&r=" + Date.now(); }
 $("go").onclick = play;
-// frames per second, the slowest frame, the lines drawn
-setInterval(() => { try { const f = game.contentWindow.eval("(() => { const w = WORST; WORST = 0; return [FPS, Math.round(w), H]; })()"); if (f[0]) $("fps").textContent = f[0] + " fps · " + f[1] + " ms · " + f[2]; } catch (e) {} }, 1000);
 addEventListener("message", e => { if (e.data && e.data.bruchinoDemo === "end") { $("start").querySelector("h1").textContent = "Ancora un volo?"; $("start").style.display = "flex"; } });
 </script></body></html>

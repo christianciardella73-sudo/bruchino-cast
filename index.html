@@ -763,11 +763,11 @@ const FL_WHO = { winter: { n: "hare", w: [247, 352, 258], h: [365, 241, 248], ta
 Object.values(FL_WHO).forEach(A => { A.im = []; [0, 1, 2].forEach(k => { const im = new Image(); im.onload = () => A.im[k] = im; im.src = "img/fl_c_" + A.n + k + ".webp?v=1"; }); });
 /** The same number for the same place and thing: scenery needs no list and starts again together with the course. */
 const rlRnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
-/** Rests by the course; when we come near it runs along with us for a while, then jumps away to the side. One every 41 units. */
-function flPals(F) { const out = []; for (let n = Math.max(0, Math.floor((F.dist - 31) / 41.4)), z; (z = 19.8 + n * 41.4 - F.dist) < 36; n++) { const run = Math.max(0, 7 - z); if (run < 18) out.push({ n, run, z: z + run * .78 }); } return out.sort((a, b) => a.z - b.z); }
+/** Rests by the course, standing on its spot of ground like everything else; when we come near it runs off to the side, never forward with us (it looked glued to the butterfly). One every 41 units. */
+function flPals(F) { const out = []; for (let n = Math.max(0, Math.floor((F.dist - 19) / 41.4)), z; (z = 19.8 + n * 41.4 - F.dist) < 36; n++) { if (z > .5) out.push({ n, run: Math.max(0, 9 - z), z }); } return out; }
 /** Draws those further away than z that are still to be drawn (F.pals, nearest first), so that things nearer to us cover them. */
 function flPalsTo(F, t, proj, z) { while (F.pals.length && F.pals[F.pals.length - 1].z >= z) { const { n, run, z: zz } = F.pals.pop(), A = FL_WHO[F.season], hop = run * A.hops % 1, up = run ? Math.sin(hop * Math.PI) : 0, k = !run ? 0 : up > .4 ? 1 : 2, im = A.im[k];
-  if (!im || zz < .5) continue; const fade = F.rolled ? rlFade(zz) : Math.max(0, Math.min(1, (FL_FAR - zz) / 2.5)), sd = rlRnd(n, 50) < .5 ? -1 : 1, x = sd * ((F.rolled ? 2.9 : 3.8) + run * .1 + Math.max(0, run - 9) ** 1.5 * .3), p = proj(x, 0, zz);
+  if (!im || zz < .5) continue; const fade = F.rolled ? rlFade(zz) : Math.max(0, Math.min(1, (FL_FAR - zz) / 2.5)), sd = rlRnd(n, 50) < .5 ? -1 : 1, x = sd * ((F.rolled ? 2.9 : 3.8) + run * run / (run + 1.5) * .34), p = proj(x, 0, zz);
   const hh = A.tall * A.h[k] / A.h[0] * H * 1.1 * p.k, w = hh * A.w[k] / A.h[k], r = A.tall * .45 * W * .4 * p.k, lv = Math.max(0, Math.min(3, Math.floor(Math.log2(A.h[k] / hh)))); if (!fade || p.x + w < -W * .15 || p.x - w > W * 1.15) continue;
   let lx = 0; for (let j = 0; j < lv; j++) lx += (A.w[k] >> j) + 4; g.save(); g.globalAlpha = fade * (.24 - up * .12); g.fillStyle = "#33415C"; g.beginPath(); g.ellipse(p.x, p.y, r, r * .16, 0, 0, TAU); g.fill();
   g.globalAlpha = Math.min(fade, (zz - .5) / .5); g.translate(p.x, p.y + hh * .05 - up * A.up * H * 1.1 * p.k); g.rotate(run ? sd * (.5 - hop) * -.3 : Math.sin(t * 2 + n) * .012); if (sd < 0) g.scale(-1, 1); g.drawImage(im, lx, 0, A.w[k] >> lv, A.h[k] >> lv, -w / 2, -hh, w, hh); g.restore(); } }

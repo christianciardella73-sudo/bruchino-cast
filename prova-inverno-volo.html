@@ -1135,7 +1135,7 @@ function flMenuDraw(F, t) { const M = F.menu, e = 1 - (1 - Math.min(1, (t - M.t)
   g.restore(); }
 // ---------- Trial: the painted winter that runs towards us (put into a copy of index.html by make.py) ----------
 let ROLL = !/[?&]still=1/.test(location.search); // the page's button compares it with today's still background
-const RL_FAR = 24, RL_CELL = 1.8, RL_TX = 11, RL_TZ = 8, RL_PX = 320; // how far the scenery is born; a row of it every so many units; size of the snow pattern in the world and in fl_w_snow (which holds it 8 times side by side and a bit more below, so a strip never crosses its edge; four versions, smoother and smoother)
+const RL_FAR = 36, RL_CELL = 1.8, RL_TX = 11, RL_TZ = 8, RL_PX = 320; // how far the scenery is born; a row of it every so many units; size of the snow pattern in the world and in fl_w_snow (which holds it 8 times side by side and a bit more below, so a strip never crosses its edge; four versions, smoother and smoother)
 const RL = {}; ["sky", "cloud0", "cloud1", "cloud2", "drop0", "drop1", "drop2", "drift0", "drift1", "snow"].forEach(n => { const im = new Image(); im.onload = () => RL[n] = im; im.src = "img/fl_w_" + n + ".webp?v=3"; }); // the browser keeps old pictures: raise it when art.py changes them
 const RL_W = { drop0: 340, drop1: 240, drop2: 130, drift0: 640, drift1: 560 }; // width of the full picture: 1/2, 1/4 and 1/8 stand beside it
 const rlReady = () => ROLL && Object.keys(RL).length === 10;
@@ -1158,11 +1158,13 @@ function rlGround(F, t, proj, cx, ch, hy) {
     if (u + un < 8 && z < 22) { g.globalAlpha = Math.min(1, (22 - z) / 14); g.drawImage(tex, u * RL_PX, v * RL_PX + lv * 384, un * RL_PX, vh, x0, y, wd, st + .6); }
     y += st; }
   g.globalAlpha = 1; }
+/** How visible at that distance: from nothing at the horizon, slowly, so nobody sees it being born (obstacles too). */
+function rlFade(z) { const k = Math.max(0, Math.min(1, (RL_FAR - z) / 20)); return k * k * (3 - 2 * k); }
 /** The painted things of one row: snowdrops and drifts, that is only what belongs to the ground. */
 function rlRow(F, t, proj, i) { const z = i * RL_CELL - F.dist; if (z < -.7 || z > RL_FAR) return;
   const put = (n, x, h, zz, flip, sway) => { if (zz < .5 || zz > RL_FAR) return; // each thing by its own distance, not by its row's: it fades in and out, never at once
     const im = RL[n], p = proj(x, 0, zz), hh = h * H * 1.1 * p.k, w = hh * RL_W[n] / im.height, lv = Math.max(0, Math.min(3, Math.floor(Math.log2(im.height / hh)))), lw = RL_W[n] >> lv; let lx = 0; for (let j = 0; j < lv; j++) lx += (RL_W[n] >> j) + 4; if (p.x + w < -W * .15 || p.x - w > W * 1.15) return;
-    g.globalAlpha = Math.min(1, (RL_FAR - zz) / 7, (zz - .5) / .5); g.save(); g.translate(p.x, p.y + hh * .05); if (sway) g.rotate(sway); if (flip) g.scale(-1, 1); g.drawImage(im, lx, 0, lw, im.height >> lv, -w / 2, -hh, w, hh); g.restore(); };
+    g.globalAlpha = Math.min(rlFade(zz), (zz - .5) / .5); g.save(); g.translate(p.x, p.y + hh * .05); if (sway) g.rotate(sway); if (flip) g.scale(-1, 1); g.drawImage(im, lx, 0, lw, im.height >> lv, -w / 2, -hh, w, hh); g.restore(); };
   const R = k => rlRnd(i, k);
   if (R(1) < .5) put(R(2) < .5 ? "drift0" : "drift1", (R(3) - .5) * 17, .3 + R(4) * .25, z + .3, R(5) < .5);
   for (let k = 0; k < 4; k++) { const q = 30 + k * 6, x = (R(q) - .5) * 13, mid = Math.abs(x) < 3.4; if (R(q + 1) < (mid ? .45 : .95))
@@ -1172,10 +1174,10 @@ function rlRow(F, t, proj, i) { const z = i * RL_CELL - F.dist; if (z < -.7 || z
 let rlAt = 0; function rlTo(F, t, proj, z) { if (!rlReady()) return; g.save(); const stop = Math.ceil((F.dist + z) / RL_CELL); for (; rlAt >= stop; rlAt--) rlRow(F, t, proj, rlAt); g.restore(); }
 /** Up high it was empty: some of the same obstacles move up there (branches, birds) and a few more join, so flying over everything no longer works. */
 function rlAir(c, seed) { const r = rng(seed * 31 + 7), obs = [], rows = {};
-  const air = (x, z) => r() < .6 ? { k: "branch", x, z, lift: .5 + r() * .4 } : { k: "mover", m: "bird", x, y: 1.05 + r() * .7, z, amp: .5 + r() * .9, f: .8 + r() * .8, ph: r() * 6 };
+  const air = (x, z) => r() < .6 ? { k: "branch", x, z, lift: .5 + r() * .45 } : { k: "mover", m: "bird", x, y: 1.05 + r() * .7, z, amp: .5 + r() * .9, f: .8 + r() * .8, ph: r() * 6 };
   for (const o of c.obs) { const p = o.z / c.L, low = FLK[o.k], row = Math.round(o.z / 3);
-    if (low && p > .06 && r() < .3) obs.push(air(o.x, o.z)); else obs.push(o);
-    if (low && p > .18 && p < .93 && !rows[row]) { rows[row] = 1; if (r() < .5) obs.push(air(FL_LANES[Math.floor(r() * 7)] * .95, o.z + .8)); } }
+    if (low && p > .06 && r() < .12) obs.push(air(o.x, o.z)); else obs.push(o);
+    if (low && p > .12 && p < .93 && !rows[row]) { rows[row] = 1; if (r() < .95) obs.push(air(FL_LANES[Math.floor(r() * 7)] * .95, o.z + .8)); } }
   return { obs, L: c.L }; }
 function flightDraw(t) {
   const F = FLIGHT, dt = Math.min(.05, Math.max(0, t - F.last)); F.last = t;
@@ -1211,8 +1213,8 @@ function flightDraw(t) {
     for (let k = 0; k < 24; k++) { const a = k * 2.399 + Math.floor(t * 10) * 1.3, d0 = ((t * 2.5 + k * .37) % 1), r0 = W * (.15 + d0 * .7);
       g.globalAlpha = Math.min(1, sp * 2) * d0; g.beginPath(); g.moveTo(W / 2 + Math.cos(a) * r0, hy + Math.sin(a) * r0 * .6); g.lineTo(W / 2 + Math.cos(a) * r0 * 1.15, hy + Math.sin(a) * r0 * .69); g.stroke(); } g.restore(); } }
   // obstacles and nectar, far to near
-  const vis = F.obs.filter(o => { const z = o.z - F.dist; return z > .35 && z < FL_FAR; }).sort((a, b) => b.z - a.z);
-  for (const o of vis) { rlTo(F, t, proj, o.z - F.dist); const z = o.z - F.dist, fade = Math.min(1, (FL_FAR - z) / 2.5);
+  const vis = F.obs.filter(o => { const z = o.z - F.dist; return z > .35 && z < (rlReady() ? RL_FAR : FL_FAR); }).sort((a, b) => b.z - a.z);
+  for (const o of vis) { rlTo(F, t, proj, o.z - F.dist); const z = o.z - F.dist, fade = rlReady() ? rlFade(z) : Math.min(1, (FL_FAR - z) / 2.5);
     g.save(); g.globalAlpha = fade * (o.hit && o.k !== "nectar" ? .45 : 1);
     if (o.k === "nectar") { if (!o.hit) { const p = proj(o.x, o.y, z), im = SPR.fl_nectar, h = H * .2 * p.k * (1 + .08 * Math.sin(t * 6));
       const sh = proj(o.x, 0, z); g.save(); g.globalAlpha *= .18; g.fillStyle = "#000"; g.beginPath(); g.ellipse(sh.x, sh.y, h * .25, h * .07, 0, 0, TAU); g.fill(); g.restore();
@@ -1258,7 +1260,7 @@ function flightDraw(t) {
       else { const K = FLK[o.k]; const up = o.lift || 0; if (Math.abs(o.x - F.px) < K[1] + .1 && F.alt > K[2] + up - .06 && F.alt < K[3] + up + .06) flHit(o); } } }
   rlTo(F, t, proj, -.7);
   // the flower arch and the leaf at the end of the course
-  const zA = F.L - F.dist; if (zA > .35 && zA < FL_FAR) { const p = proj(0, 0, zA), im = SPR.fl_arch; if (im) { const h = H * 1.1 * 1.5 * p.k, w = h * im.width / im.height; g.drawImage(im, p.x - w / 2, p.y - h, w, h); } }
+  const zA = F.L - F.dist; if (zA > .35 && zA < (rlReady() ? RL_FAR : FL_FAR)) { const p = proj(0, 0, zA), im = SPR.fl_arch; g.globalAlpha = rlReady() ? rlFade(zA) : 1; if (im) { const h = H * 1.1 * 1.5 * p.k, w = h * im.width / im.height; g.drawImage(im, p.x - w / 2, p.y - h, w, h); } }
   g.restore();
   // weather of the season, in front of the world: snow thickening, autumn leaves in the wind, spring drizzle, summer fireflies
   { const p = Math.min(1, F.dist / F.L), n = F.season === "winter" ? 40 + Math.round(p * 80) : F.season === "spring" ? 45 : F.season === "autumn" ? 8 : 26;

@@ -763,8 +763,8 @@ const FL_WHO = { winter: { n: "hare", by: ["drop0", .42], w: [247, 352, 258], h:
 Object.values(FL_WHO).forEach(A => { A.im = []; [0, 1, 2].forEach(k => { const im = new Image(); im.onload = () => A.im[k] = im; im.src = "img/fl_c_" + A.n + k + ".webp?v=1"; }); });
 /** The same number for the same place and thing: scenery needs no list and starts again together with the course. */
 const rlRnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
-/** Two in a season, one on each side. It rests on its spot of ground behind a clump of flowers; when we come near it leaves the clump sideways, always level with it, never forward with us. Nearest first. */
-function flPals(F) { const sd = rlRnd(F.seed % 997 + F.leg, 50) < .5 ? -1 : 1; return [.2, .6].map((at, n) => { const z = F.L * (at + rlRnd(F.seed % 997 + F.leg, 60 + n) * .15) - F.dist; return { sd: n ? -sd : sd, z, run: Math.max(0, 10 - z) }; }).filter(q => q.z > .5 && q.z < 36); }
+/** Three in a season, left and right in turn. It rests on its spot of ground behind a clump of flowers; when we come near it leaves the clump sideways, always level with it, never forward with us. Nearest first. */
+function flPals(F) { const sd = rlRnd(F.seed % 997 + F.leg, 50) < .5 ? -1 : 1; return [.14, .42, .7].map((at, n) => { const z = F.L * (at + rlRnd(F.seed % 997 + F.leg, 60 + n) * .12) - F.dist; return { sd: n % 2 ? -sd : sd, z, run: Math.max(0, 10 - z) }; }).filter(q => q.z > .5 && q.z < 36); }
 /** Draws those further away than z that are still to be drawn (F.pals, nearest first), so that things nearer to us cover them. */
 function flPalsTo(F, t, proj, z) { while (F.pals.length && F.pals[F.pals.length - 1].z >= z) { const { sd, run, z: zz } = F.pals.pop(), A = FL_WHO[F.season], hop = run * A.hops % 1, up = run ? Math.sin(hop * Math.PI) : 0, k = !run ? 0 : up > .4 ? 1 : 2, im = A.im[k];
   if (!im) continue; const fade = F.rolled ? rlFade(zz) : Math.max(0, Math.min(1, (FL_FAR - zz) / 2.5)), x0 = sd * (F.rolled ? 3 : 3.8), x = x0 + sd * run * run / (run + 1.5) * .7, p = proj(x, 0, zz);
@@ -776,13 +776,13 @@ function flPalsTo(F, t, proj, z) { while (F.pals.length && F.pals[F.pals.length 
 const FL_WORLDS = 8; /** Played on the phone the screen itself tilts: the edges come at about 17 degrees instead of 25, so it stays easy to see. */
 const flFeel = v => Math.max(-1, Math.min(1, v * (PHONE ? 1.5 : 1)));
 let RLJS = false; const flWorld = i => FL_SEASONS[i % 4];
-function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=11"; document.head.appendChild(c); }
+function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=12"; c.fetchPriority = "high"; c.onload = () => { if (PHONE) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
 if (PHONE) rollLoad();
 const rollHere = s => typeof rlReady === "function" && rlReady(s);
 function flRow(F) { const c = flCourse(F.seed, F.leg); F.obs = F.rolled ? rlAir(c, F.seed * 4 + F.leg, F.season) : c.obs; F.L = c.L; }
 function rollStart(F, now) { rollLoad(); F.roll = true; F.rolled = false; F.rollT = now; }
-/** The countdown waits for the pictures (6 s at most, then this season is the still one); the next season is asked for meanwhile. */
-function rollWait(F, t) { if (typeof rlLoad === "function") rlLoad(F.season); if (rollHere(F.season)) { F.rolled = true; if (F.seasons[F.leg + 1]) rlLoad(F.seasons[F.leg + 1]); if (PHONE_H === 800) PHONE_H = 1080; F.dist = 0; flRow(F); F.cd = -1; F.t0 = t; } else if (t - F.rollT < 6) F.t0 = t; else F.rollT = 0; }
+/** The countdown waits for the pictures, with a little bar (15 s at most, then this season is the still one); the next season is asked for meanwhile. */
+function rollWait(F, t) { if (typeof rlLoad === "function") rlLoad(F.season); if (rollHere(F.season)) { F.rolled = true; if (F.seasons[F.leg + 1]) rlLoad(F.seasons[F.leg + 1]); if (PHONE_H === 800) PHONE_H = 1080; F.dist = 0; flRow(F); F.cd = -1; F.t0 = t; } else if (t - F.rollT < 15 && !(typeof RLS !== "undefined" && RLS[F.season].bad)) F.t0 = t; else F.rollT = 0; }
 function flightStart(m, now) {
   const seed = m.seed || 1, r = rng(seed), first = Math.max(0, FL_SEASONS.indexOf(SEASON));
   const seasons = FL_SEASONS.map((_, i) => FL_SEASONS[(first + i) % 4]); // this season first, then the other three
@@ -859,7 +859,7 @@ function flPortal(F, a, t) { const nx = F.seasons[F.leg + 1]; if (!nx) return; c
   for (let i = 0; i < 14; i++) { const an = i * TAU / 14 + t * .8, tw = .5 + .5 * Math.sin(t * 6 + i * 1.7), px = cx + Math.cos(an) * r * 1.08, py = cy + Math.sin(an) * r * 1.08;
     g.fillStyle = i % 2 ? "#FFF59D" : "#FFFFFF"; g.globalAlpha = (1 - ek) * (.4 + .6 * tw); g.beginPath(); g.arc(px, py, H * (.004 + .005 * tw), 0, TAU); g.fill(); }
   g.restore(); }
-function flNextLeg(F, t) { F.pause = null; F.leg++; F.season = F.seasons[F.leg]; F.song = F.songs[F.leg]; F.rolled = !!F.roll && rollHere(F.season); if (F.roll && F.seasons[F.leg + 1] && typeof rlLoad === "function") rlLoad(F.seasons[F.leg + 1]); flRow(F);
+function flNextLeg(F, t) { F.pause = null; F.leg++; F.season = F.seasons[F.leg]; F.song = F.songs[F.leg]; F.rolled = !!F.roll && rollHere(F.season); F.rollT = F.roll && !F.rolled ? t : 0; if (F.roll && F.seasons[F.leg + 1] && typeof rlLoad === "function") rlLoad(F.seasons[F.leg + 1]); flRow(F);
   F.dist = 0; F.nc = 0; F.shield = 0; F.t0 = t; }
 function flText(t, x, y, size, color, align) { g.font = `800 ${Math.round(size)}px "Google Sans", Roboto, sans-serif`; g.textAlign = align || "center"; g.textBaseline = "middle";
   g.lineWidth = size * .16; g.strokeStyle = "rgba(60,40,20,.55)"; g.lineJoin = "round"; g.strokeText(t, x, y); g.fillStyle = color || "#fff"; g.fillText(t, x, y); }
@@ -1348,6 +1348,8 @@ function flightDraw(t) {
   if (F.again && t - F.again < 2.2 && !F.end) { g.save(); g.globalAlpha = Math.min(1, (2.2 - (t - F.again)) / .5); flText(F.txt.again || "", W / 2, H * .2, H * .07, "#FFCDD2"); g.restore(); }
   // countdown sounds: three beeps and a brighter "go" chord (also after a crash and at each new season)
   { const c = F.menu ? -2 : age < 3 && ca < 0 && !F.pause ? Math.floor(age) : age >= 3 && age < 3.6 && ca < 0 && !F.pause ? 3 : -1;
+    if (F.roll && !F.rolled && F.rollT && t - F.rollT > .4) { const k = typeof rlPart === "function" ? rlPart(F.season) : 0, w = W * .24, h = H * .022, x = (W - w) / 2, y = H * .64; // the pictures are on their way
+      g.fillStyle = "rgba(40,30,20,.35)"; g.beginPath(); g.roundRect(x - 3, y - 3, w + 6, h + 6, h); g.fill(); g.fillStyle = "#FFD54F"; g.beginPath(); g.roundRect(x, y, Math.max(h, w * k), h, h / 2); g.fill(); }
     if (c >= 0 && c !== F.cd) flCue("count", F, c);
     F.cd = c; if (age >= 3.6) F.cd = -1; }
   if (age >= 3 && age < 3.7 && ca < 0 && !F.pause) { const k = (age - 3) / .7; g.save(); g.globalAlpha = 1 - k; // the "go" burst

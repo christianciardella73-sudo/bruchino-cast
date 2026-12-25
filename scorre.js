@@ -12,8 +12,11 @@ const RLS = {
 };
 ["spring", "summer", "autumn"].forEach(s => Object.assign(RLS[s], { tx: 22, tz: 16, pw: 512, ph: 512, n: 4, half: true, see: 34 }));
 /** Asks for the pictures of a season (only once); rlReady says when they are all here. */
-function rlLoad(s) { const S = RLS[s]; if (!S || S.im) return; S.im = {}; Object.keys(S.pics).forEach(n => { const im = new Image(); im.onload = () => S.im[n] = im;
-  im.src = "img/fl_" + (n.startsWith("w_") ? n : S.pre + "_" + (n === "ground" && s === "winter" ? "snow" : n)) + ".webp?v=" + (n.startsWith("w_") ? 6 : S.ver); }); } // the browser keeps old pictures: raise ver when they change
+function rlLoad(s) { const S = RLS[s]; if (!S || S.im) return; S.im = {}; Object.keys(S.pics).forEach(n => { const im = new Image(); let tries = 0; im.fetchPriority = "high"; im.onload = () => S.im[n] = im;
+  im.onerror = () => { if (++tries < 3) setTimeout(() => im.src = src + "&r=" + tries, 700 * tries); else S.bad = true; }; // a bad moment of the network: asked for again; bad = nobody waits any more
+  const src = "img/fl_" + (n.startsWith("w_") ? n : S.pre + "_" + (n === "ground" && s === "winter" ? "snow" : n)) + ".webp?v=" + (n.startsWith("w_") ? 6 : S.ver); im.src = src; }); } // the browser keeps old pictures: raise ver when they change
+/** How much of a season is here, 0..1. */
+function rlPart(s) { const S = RLS[s]; return S && S.im ? Object.keys(S.im).length / Object.keys(S.pics).length : 0; }
 function rlReady(s) { const S = RLS[s]; return !!S && !!S.im && Object.keys(S.im).length === Object.keys(S.pics).length; }
 const RL_SIDE = .7; // the course is this much narrower than over the still painting: the camera follows less sideways (ground and obstacles together) and the butterfly still stays on the screen
 /** A slow screen gets less scenery, one step at a time (0 = everything, 2 = least); it never goes back during the visit, so nothing flickers. A TV starts from 1. */

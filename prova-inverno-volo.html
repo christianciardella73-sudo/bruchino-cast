@@ -752,7 +752,7 @@ function flCourse(seed, leg) {
     else if (!lifeDone && p > lifeAt) { lifeDone = true; obs.push({ k: "life", x: free[Math.floor(r() * free.length)] || 0, y: .3 + r() * 1.1, z: z + 3.4 }); }
     else if (r() < .75) obs.push({ k: "nectar", x: free[Math.floor(r() * free.length)] || 0, y: .15 + r() * 1.2, z: z + 2.2 });
     z += tunnel ? 4.8 : last ? 4.2 + r() : 11 - p * 6.5 + r() * 2; }
-  return { obs, L };
+  return rlAir({ obs, L }, seed * 4 + leg);
 }
 function flightStart(m, now) {
   const seed = m.seed || 1, r = rng(seed), first = Math.max(0, FL_SEASONS.indexOf(SEASON));
@@ -1135,42 +1135,45 @@ function flMenuDraw(F, t) { const M = F.menu, e = 1 - (1 - Math.min(1, (t - M.t)
   g.restore(); }
 // ---------- Trial: the painted winter that runs towards us (put into a copy of index.html by make.py) ----------
 let ROLL = !/[?&]still=1/.test(location.search); // the page's button compares it with today's still background
-const RL_FAR = 30, RL_CELL = 1.15, RL_TX = 11, RL_TZ = 8, RL_PX = 320; // how far the scenery is born; a row of it every so many units; size of the snow pattern in the world
-const RL = {}; ["sky", "cloud0", "cloud1", "cloud2", "fir0", "fir1", "drop0", "drop1", "drop2", "drift0", "drift1", "snow"].forEach(n => { const im = new Image(); im.onload = () => RL[n] = im; im.src = "img/fl_w_" + n + ".webp"; });
-const rlReady = () => ROLL && Object.keys(RL).length === 12;
+const RL_FAR = 24, RL_CELL = 1.8, RL_TX = 11, RL_TZ = 8, RL_PX = 320; // how far the scenery is born; a row of it every so many units; size of the snow pattern in the world and in fl_w_snow (which holds it 8 times side by side and a bit more below, so a strip never crosses its edge)
+const RL = {}; ["sky", "cloud0", "cloud1", "cloud2", "drop0", "drop1", "drop2", "drift0", "drift1", "snow"].forEach(n => { const im = new Image(); im.onload = () => RL[n] = im; im.src = "img/fl_w_" + n + ".webp"; });
+const rlReady = () => ROLL && Object.keys(RL).length === 10;
 /** The same number for the same row and thing: the scenery needs no list and starts again together with the course. */
 const rlRnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
-let RLSNOW = null; // the pattern eight times side by side and once more below, so a strip never crosses its edge
-function rlSnow() { if (RLSNOW) return RLSNOW; const c = document.createElement("canvas"); c.width = RL_PX * 8; c.height = RL_PX + 64; const x = c.getContext("2d", SOFT);
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) x.drawImage(RL.snow, i * RL_PX, j * RL_PX, RL_PX, RL_PX); return RLSNOW = c; }
 /** Sky, hills, drifting clouds and the snow running under us. */
 function rlGround(F, t, proj, cx, ch, hy) {
-  const im = RL.sky, sw = W * 1.36, sh = H * .5, sx = (W - sw) / 2 - cx * W * .022;
+  // hills and firs stay far away, as big as in the painting: they only slide a little (turns, and a long slow curve) and come closer by a hair
+  const im = RL.sky, near = 1 + .08 * Math.min(1, F.dist / F.L), sw = W * 1.4 * near, sh = H * .625 * near, slide = Math.sin(F.dist * .03) * W * .05, sx = (W - sw) / 2 - cx * W * .028 - slide;
   g.fillStyle = "#9BD2FF"; g.fillRect(-W * .2, -H * .4, W * 1.4, hy + H * .4);
   g.drawImage(im, 0, 0, im.width, 346, sx, hy - sh + H * .004, sw, sh);
   [["cloud1", .10, .30, .3, 1], ["cloud0", .42, .17, .11, 1], ["cloud2", .66, .23, .13, 1], ["cloud1", .93, .27, .26, -1], ["cloud0", .22, .12, .09, -1]].forEach(([n, x, y, h, dir], i) => { const c = RL[n], hh = H * h * .8, w = hh * c.width / c.height, sp = 1.5; // wider than the screen: they come in and go out unseen
-    const px = (((x + t * (.0035 + h * .012)) % sp + sp) % sp - .25) * W - cx * W * .03 * (1 + h); g.save(); g.translate(px, hy - H * (.4 - y) - hh * .2); g.scale(dir, 1); g.drawImage(c, -w / 2, -hh / 2, w, hh); g.restore(); });
+    const px = (((x + t * (.0035 + h * .012)) % sp + sp) % sp - .25) * W - cx * W * .03 * (1 + h) - slide * .6; g.save(); g.translate(px, hy - H * (.4 - y) - hh * .2); g.scale(dir, 1); g.drawImage(c, -w / 2, -hh / 2, w, hh); g.restore(); });
   // the ground, one strip after the other: far ones thin, near ones thick
-  const tex = rlSnow(), bot = H * 1.18, x0 = -W * .12, wd = W * 1.24; g.fillStyle = "#F3F5FF"; g.fillRect(x0, hy, wd, bot - hy);
+  const tex = RL.snow, bot = H * 1.18, x0 = -W * .12, wd = W * 1.24; g.fillStyle = "#F3F5FF"; g.fillRect(x0, hy, wd, bot - hy);
   for (let y = hy + H * .028; y < bot;) { const st = Math.max(2, Math.min(H * .008, (y - hy) * .05)), z = ch * H * 1.1 / (y + st / 2 - hy), z1 = ch * H * 1.1 / (y + st - hy), z0 = ch * H * 1.1 / (y - hy);
     const k = W * .4 / z, u = ((cx + (x0 - W / 2) / k) / RL_TX % 1 + 1) % 1, un = wd / k / RL_TX; // where the strip starts, in patterns, and how many it spans
     const v = ((-(F.dist + z0) / RL_TZ) % 1 + 1) % 1, vh = Math.min(60, Math.max(1, (z0 - z1) / RL_TZ * RL_PX));
     if (u + un < 8 && z < 24) { g.globalAlpha = Math.min(1, (24 - z) / 14); g.drawImage(tex, u * RL_PX, v * RL_PX, un * RL_PX, vh, x0, y, wd, st + .6); }
     y += st; }
   g.globalAlpha = 1; }
-/** The painted things of one row: snowdrops anywhere (low), firs only beside the course, drifts. */
+/** The painted things of one row: snowdrops and drifts, that is only what belongs to the ground. */
 function rlRow(F, t, proj, i) { const z = i * RL_CELL - F.dist; if (z < .55 || z > RL_FAR) return;
   const put = (n, x, h, zz, flip, sway) => { const im = RL[n], p = proj(x, 0, zz), hh = h * H * 1.1 * p.k, w = hh * im.width / im.height; if (p.x + w < -W * .15 || p.x - w > W * 1.15) return;
     g.globalAlpha = Math.min(1, (RL_FAR - zz) / 7, Math.max(0, (zz - .55) / .7)); g.save(); g.translate(p.x, p.y + hh * .05); if (sway) g.rotate(sway); if (flip) g.scale(-1, 1); g.drawImage(im, -w / 2, -hh, w, hh); g.restore(); };
   const R = k => rlRnd(i, k);
   if (R(1) < .5) put(R(2) < .5 ? "drift0" : "drift1", (R(3) - .5) * 17, .3 + R(4) * .25, z + .3, R(5) < .5);
-  for (let s = -1; s <= 1; s += 2) { const q = s > 0 ? 10 : 20; // a wood on each side, thicker further out
-    if (R(q) < .62) put(R(q + 1) < .6 ? "fir0" : "fir1", s * (5 + R(q + 2) ** 1.5 * 11), 1.3 + R(q + 3) * 1.3, z + R(q + 4) * .5, R(q + 5) < .5); }
-  for (let k = 0; k < 4; k++) { const q = 30 + k * 6, x = (R(q) - .5) * 14, mid = Math.abs(x) < 2; if (R(q + 1) < (mid ? .5 : .9))
+  for (let k = 0; k < 4; k++) { const q = 30 + k * 6, x = (R(q) - .5) * 13, mid = Math.abs(x) < 3.4; if (R(q + 1) < (mid ? .45 : .95))
     put(mid ? "drop2" : R(q + 2) < .45 ? "drop0" : R(q + 2) < .8 ? "drop1" : "drop2", x, mid ? .16 + R(q + 3) * .08 : .36 + R(q + 3) * .32, z + R(q + 4) * .6, R(q + 5) < .5, Math.sin(t * 1.6 + x * 2) * .03); }
 }
 /** Everything painted further away than z (and not drawn yet), far to near: called between one obstacle and the next. */
 let rlAt = 0; function rlTo(F, t, proj, z) { if (!rlReady()) return; g.save(); const stop = Math.ceil((F.dist + z) / RL_CELL); for (; rlAt >= stop; rlAt--) rlRow(F, t, proj, rlAt); g.restore(); }
+/** Up high it was empty: some of the same obstacles move up there (branches, birds) and a few more join, so flying over everything no longer works. */
+function rlAir(c, seed) { const r = rng(seed * 31 + 7), obs = [], rows = {};
+  const air = (x, z) => r() < .6 ? { k: "branch", x, z, lift: .5 + r() * .4 } : { k: "mover", m: "bird", x, y: 1.05 + r() * .7, z, amp: .5 + r() * .9, f: .8 + r() * .8, ph: r() * 6 };
+  for (const o of c.obs) { const p = o.z / c.L, low = FLK[o.k], row = Math.round(o.z / 3);
+    if (low && p > .06 && r() < .3) obs.push(air(o.x, o.z)); else obs.push(o);
+    if (low && p > .18 && p < .93 && !rows[row]) { rows[row] = 1; if (r() < .5) obs.push(air(FL_LANES[Math.floor(r() * 7)] * .95, o.z + .8)); } }
+  return { obs, L: c.L }; }
 function flightDraw(t) {
   const F = FLIGHT, dt = Math.min(.05, Math.max(0, t - F.last)); F.last = t;
   if (F.crash && t - F.crash.t >= 1.5) flAfterCrash(F); // the crash is over: back to the start (before reading it below)

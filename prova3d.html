@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>Bruchino · prova 3D</title><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<!-- a trial, linked from nowhere: the real flight stays in index.html. Source of the script: cast/3d -->
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #a9cdf0; font-family: "Baloo 2", "Fredoka", "Nunito", system-ui, sans-serif; color: #21406b; touch-action: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); opacity: 0; transition: opacity .4s; }
+  #hud.on { opacity: 1; }
+  .pill { position: absolute; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 20px; background: rgba(255,255,255,.82); font-weight: 800; font-size: 20px; }
+  .pill img { height: 28px; } #honey { left: max(16px, env(safe-area-inset-left)); } #lives { right: max(16px, env(safe-area-inset-right)); } #lives img.gone { filter: grayscale(1); opacity: .3; }
+  #bar { position: absolute; left: 50%; top: 22px; width: 34%; height: 12px; margin-left: -17%; border-radius: 6px; background: rgba(255,255,255,.6); overflow: hidden; } #fill { height: 100%; width: 0; background: #ff8a3d; border-radius: 6px; }
+  #fps { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: 8px; font: 600 12px system-ui; color: #fff; text-shadow: 0 1px 3px #0008; }
+  #say { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font-weight: 900; font-size: min(18vh, 90px); color: #fff; text-shadow: 0 4px 0 #ff8a3d, 0 8px 24px #0006; opacity: 0; }
+  #say.pop { animation: pop .9s ease-out; } @keyframes pop { 0% { transform: scale(.3); opacity: 0; } 25% { transform: scale(1.15); opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.2); opacity: 0; } }
+  #card { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; } #card[hidden] { display: none; }
+  #box { background: rgba(255,255,255,.93); border-radius: 26px; padding: 18px 26px; text-align: center; max-width: min(92vw, 460px); max-height: 94vh; overflow: auto; box-shadow: 0 14px 40px #1b3a6655; }
+  h1 { margin: 0 0 4px; font-size: 26px; } p { margin: 4px 0 12px; font-size: 16px; line-height: 1.3; }
+  button { font: inherit; font-weight: 800; font-size: 18px; border: 0; border-radius: 26px; padding: 13px 22px; margin: 4px; background: #ff8a3d; color: #fff; } button.b { background: #4a8fe0; }
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div class="pill" id="honey"><img src="img/fl_nectar.webp" alt=""><span id="hn">0</span></div><div id="bar"><div id="fill"></div></div><div class="pill" id="lives"></div><div id="say"></div><div id="fps"></div></div>
+<div id="card"><div id="box"><h1 id="title">Volo 3D · inverno</h1><p id="text">Prova di grafica: carico il paesaggio…</p><div id="btns"></div></div></div>
+<script>onerror = m => { document.getElementById("text").textContent = "Qui la grafica 3D non parte: " + m; };</script>
+<script src="prova3d.js"></script>
+</body></html>

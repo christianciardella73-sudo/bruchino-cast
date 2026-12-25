@@ -689,7 +689,7 @@ function frame(now) {
   requestAnimationFrame(frame); // keep going even if one frame fails
   try {
     STAT.frames++; WORST = Math.max(WORST, now - WLAST); WLAST = now;
-    FPSN++; if (now - FPST > 1000) { FPS = Math.round(FPSN * 1000 / (now - FPST)); FPSN = 0; FPST = now; WSHOW = Math.round(WORST); WORST = 0;
+    FPSN++; if (now - FPST > 1000) { FPS = Math.round(FPSN * 1000 / (now - FPST)); FPSN = 0; FPST = now; WSHOW = Math.round(WORST); WORST = 0; if (FLIGHT && FLIGHT.rolled) rlPace(FPS);
       if (PHONE && FLIGHT) { SLOW = FPS > 5 && FPS < (ROLL ? 50 : 40) ? SLOW + 1 : 0; if (SLOW >= 3 && PHONE_H > 400) { PHONE_H = PHONE_H > 540 ? 540 : 400; SLOW = 0; } } }
     resize();
     const t = (now - T0) / 1000;
@@ -758,7 +758,7 @@ function flCourse(seed, leg) {
 }
 // ---- scrolling landscape, on trial (scorre.js, loaded only when asked for): 5th world of the hidden menu, or ?roll=1. F.roll = chosen, F.rolled = its pictures are here
 const FL_WORLDS = 5; let RLJS = false; const flWorld = i => FL_SEASONS[i] || "winter";
-function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=5"; document.head.appendChild(c); }
+function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=6"; document.head.appendChild(c); }
 function flRow(F) { const c = flCourse(F.seed, F.leg); F.obs = F.rolled ? rlAir(c, F.seed * 4 + F.leg) : c.obs; F.L = c.L; }
 function rollStart(F, now) { rollLoad(); F.roll = true; F.rolled = false; F.rollT = now; F.seasons = FL_SEASONS.map(() => "winter"); F.season = "winter"; F.seasons.forEach((ss, k) => FL_SEASONS_OF[F.seed * 4 + k] = ss); }
 /** The countdown waits for the pictures (12 s at most, then today's flight). */
@@ -1155,11 +1155,11 @@ function flightDraw(t) {
   if (go && !F.end) { const v = flSpeed(F); F.dist += v * dt; F.score += v * dt; F.slow -= dt; F.shake -= dt; if (F.dist >= F.L) flLegDone(F, t); }
   F.wind = F.season === "autumn" ? Math.sin(t * .4) * Math.max(0, Math.sin(t * 1.1)) * 1.4 : 0; // autumn gusts push sideways
   flMusic(F, go && !F.end);
-  const target = (F.tx - .5) * 7.4 + F.wind; F.px += (target - F.px) * Math.min(1, dt * 8); F.bank += ((target - F.px) * .35 - F.bank) * Math.min(1, dt * 6);
+  const target = (F.tx - .5) * 7.4 * (F.rolled ? RL_SIDE : 1) + F.wind; F.px += (target - F.px) * Math.min(1, dt * 8); F.bank += ((target - F.px) * .35 - F.bank) * Math.min(1, dt * 6);
   // height: the phone tilted forward = down, back = up (like a plane's stick); the camera rides just behind and above
   const ta = Math.max(.08, Math.min(1.8, .6 + F.ty * 1.2)), a0 = F.alt; F.alt += (ta - F.alt) * Math.min(1, dt * 5); F.vy = (F.alt - a0) / Math.max(dt, .001);
   // the camera follows the butterfly only in part, so on screen it really moves: up to the top half, down to the meadow, to the sides
-  const ch = .74 + (F.alt - .6) * .4, cx = F.px * .7, hy = H * .40; // camera height and side; horizon (as in the Canva backgrounds)
+  const ch = .74 + (F.alt - .6) * (F.rolled ? .3 : .4), cx = F.px * (F.rolled ? .5 : .7), hy = H * .40; // camera height and side; horizon (as in the Canva backgrounds)
   const proj = (x, y, z) => { const k = 1 / Math.max(.25, z); return { x: W / 2 + (x - cx) * W * .4 * k, y: hy + (ch - y) * H * 1.1 * k, k }; };
   const quake = ca >= 0 ? (1 - ca / 1.5) * H * .025 : 0; // the world shakes with the crash
   g.save(); g.translate(W / 2 + Math.sin(t * 53) * quake, H * .7 + Math.cos(t * 47) * quake); g.rotate(-F.bank * .12); g.translate(-W / 2, -H * .7); // the whole world banks in the turns
@@ -1334,7 +1334,7 @@ function flightDraw(t) {
     for (let j = 0; j < 16; j++) { const an = j * TAU / 16; g.strokeStyle = ["#FFD54F", "#FF8A65", "#81D4FA", "#B9F6CA"][j % 4]; g.lineWidth = H * .012; g.beginPath();
       g.moveTo(W / 2 + Math.cos(an) * H * (.05 + k * .3), H * .36 + Math.sin(an) * H * (.05 + k * .3)); g.lineTo(W / 2 + Math.cos(an) * H * (.1 + k * .45), H * .36 + Math.sin(an) * H * (.1 + k * .45)); g.stroke(); }
     flText(F.txt.go || "GO!", W / 2, H * .36, H * (.16 + k * .06), "#FFD54F"); g.restore(); }
-  if (F.rolled) { g.save(); g.font = `700 ${Math.round(H * .035)}px sans-serif`; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillStyle = "#24415F"; g.fillText(FPS + " fps \u00B7 " + WSHOW + " ms \u00B7 " + H, W * .985, H * .975); g.restore(); } // trial: frames per second, the slowest frame, the lines drawn
+  if (F.rolled) { g.save(); g.font = `700 ${Math.round(H * .035)}px sans-serif`; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillStyle = "#24415F"; g.fillText(FPS + " fps \u00B7 " + WSHOW + " ms \u00B7 " + H + " \u00B7 L" + rlLite, W * .985, H * .975); g.restore(); } // trial: frames per second, the slowest frame, the lines drawn, how much was taken away (L0 = nothing)
   if (F.menu) flMenuDraw(F, t);
   else if (age < 3 && ca < 0) { const n = 3 - Math.floor(age), k = age % 1; g.save(); g.globalAlpha = 1 - k * .6; flText(String(n), W / 2, H * .36, H * (.22 + .1 * (1 - k)), "#fff"); g.restore(); }
   if (F.end) { const a = t - F.end;

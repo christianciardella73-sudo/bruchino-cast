@@ -4,16 +4,19 @@ const RL_FAR = 36, RL_CELL = 1.8; // how far the scenery is born; a row of it ev
 /** Each season: the prefix of its pictures (img/fl_<pre>_<name>.webp, made by art.py and art_seasons.py), the width of each full picture (1/2, 1/4 and 1/8 stand beside it), the painting's rows above the horizon,
  *  the ground (units and pixels of a tile, how far it is seen, the colour beyond) and its clouds [picture, x, height, size, direction]. */
 const RLS = {
-  winter: { pre: "w", ver: 6, pics: { sky: 0, cloud0: 0, cloud1: 0, cloud2: 0, ground: 0, drop0: 340, drop1: 240, drop2: 130, drift0: 640, drift1: 560, berry: 280, reed: 260, ice: 420, hare0: 200, hare1: 280 }, hor: 346, tx: 11, tz: 8, pw: 256, ph: 256, n: 6, half: false, see: 18, base: "#F3F5FF", top: "#9BD2FF",
+  winter: { who: "hare", pre: "w", ver: 6, pics: { sky: 0, cloud0: 0, cloud1: 0, cloud2: 0, ground: 0, drop0: 340, drop1: 240, drop2: 130, drift0: 640, drift1: 560, berry: 280, reed: 260, ice: 420 }, hor: 346, tx: 11, tz: 8, pw: 256, ph: 256, n: 6, half: false, see: 18, base: "#F3F5FF", top: "#9BD2FF",
     clouds: [["cloud1", .10, .30, .3, 1], ["cloud0", .42, .17, .11, 1], ["cloud2", .66, .23, .13, 1], ["cloud1", .93, .27, .26, -1], ["cloud0", .22, .12, .09, -1]] },
   spring: { pre: "p", ver: 2, pics: { sky: 0, "w_cloud0": 0, "w_cloud2": 0, ground: 0, fl0: 300, fl1: 300, fl2: 220, grass: 220, clock: 200 }, hor: 285, base: "#BFD183", top: "#8CC0F5", clouds: [["w_cloud0", .36, .28, .1, 1], ["w_cloud2", .72, .33, .1, -1]] },
   summer: { pre: "s", ver: 2, pics: { sky: 0, cloud0: 0, cloud2: 0, ground: 0, sun0: 260, sun1: 280, wheat: 260, mix: 280, daisy: 200 }, hor: 326, base: "#DDB860", top: "#A5809E", clouds: [["cloud0", .3, .24, .08, 1], ["cloud2", .74, .3, .09, -1]] },
   autumn: { pre: "a", ver: 3, pics: { sky: 0, cloud0: 0, cloud2: 0, ground: 0, bush0: 340, bush1: 320, grass: 220, leaf0: 220, leaf1: 220, leaf2: 220 }, hor: 337, base: "#DBA649", top: "#FDB676", clouds: [["cloud0", .4, .3, .1, 1], ["cloud2", .66, .22, .1, -1]] },
 };
 ["spring", "summer", "autumn"].forEach(s => Object.assign(RLS[s], { tx: 22, tz: 16, pw: 512, ph: 512, n: 4, half: true, see: 34 }));
+/** The animals at the side of the course, one per season (who): Chris's pictures, cut by chars.py: resting, stretched in mid-jump, gathered. w, h = their sizes; tall = height at rest, in units. */
+const RL_WHO = { hare: { w: [247, 352, 258], h: [365, 241, 248], tall: .85 } };
+Object.values(RLS).forEach(S => { if (S.who) RL_WHO[S.who].w.forEach((w, k) => S.pics["c_" + S.who + k] = w); });
 /** Asks for the pictures of a season (only once); rlReady says when they are all here. */
 function rlLoad(s) { const S = RLS[s]; if (!S || S.im) return; S.im = {}; Object.keys(S.pics).forEach(n => { const im = new Image(); im.onload = () => S.im[n] = im;
-  im.src = "img/fl_" + (n.startsWith("w_") ? n : S.pre + "_" + (n === "ground" && s === "winter" ? "snow" : n)) + ".webp?v=" + (n.startsWith("w_") ? 6 : S.ver); }); } // the browser keeps old pictures: raise ver when they change
+  im.src = "img/fl_" + (/^[wc]_/.test(n) ? n : S.pre + "_" + (n === "ground" && s === "winter" ? "snow" : n)) + ".webp?v=" + (n.startsWith("w_") ? 6 : n.startsWith("c_") ? 1 : S.ver); }); } // the browser keeps old pictures: raise ver when they change
 function rlReady(s) { const S = RLS[s]; return !!S && !!S.im && Object.keys(S.im).length === Object.keys(S.pics).length; }
 /** The same number for the same row and thing: the scenery needs no list and starts again together with the course. */
 const rlRnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -46,12 +49,17 @@ function rlFade(z) { const k = Math.max(0, Math.min(1, (RL_FAR - z) / 20)); retu
 /** What grows on one row. put(picture, x, height, distance, mirrored, sway) stands it up; flat(picture, x, distance, width, depth) lays it down. Nothing taller than the grass stands where obstacles do (|x| < 2.8). */
 function rlRow(F, t, proj, i) { const z = i * RL_CELL - F.dist; if (z < -.9 || z > RL_FAR) return; const S = RLS[F.season], RL = S.im, RL_W = S.pics;
   const pick = (n, w, max) => { const lv = Math.max(0, Math.min(3, Math.floor(Math.log2(max / w)))); let lx = 0; for (let j = 0; j < lv; j++) lx += (RL_W[n] >> j) + 4; return [lx, lv]; }; // the stored size nearest to the one needed
-  const put = (n, x, h, zz, flip, sway) => { if (zz < .5 || zz > RL_FAR - 2.5) return; // each thing by its own distance, not by its row's: it fades in and out, never at once
+  const put = (n, x, h, zz, flip, sway, lift) => { if (zz < .5 || zz > RL_FAR - 2.5) return; // each thing by its own distance, not by its row's: it fades in and out, never at once
     const im = RL[n], p = proj(x, 0, zz), hh = h * H * 1.1 * p.k, w = hh * RL_W[n] / im.height; if (p.x + w < -W * .15 || p.x - w > W * 1.15) return; const [lx, lv] = pick(n, hh, im.height);
-    g.globalAlpha = Math.min(rlFade(zz), (zz - .5) / .5); g.save(); g.translate(p.x, p.y + hh * .05); if (sway) g.rotate(sway); if (flip) g.scale(-1, 1); g.drawImage(im, lx, 0, RL_W[n] >> lv, im.height >> lv, -w / 2, -hh, w, hh); g.restore(); };
+    g.globalAlpha = Math.min(rlFade(zz), (zz - .5) / .5); g.save(); g.translate(p.x, p.y + hh * .05 - (lift || 0) * H * 1.1 * p.k); if (sway) g.rotate(sway); if (flip) g.scale(-1, 1); g.drawImage(im, lx, 0, RL_W[n] >> lv, im.height >> lv, -w / 2, -hh, w, hh); g.restore(); };
   const flat = (n, x, zz, w, d) => { if (zz < .5 || zz > RL_FAR - 2.5) return; const a = proj(x, 0, zz), b = proj(x, 0, zz + d), sw = w * W * .4 * a.k; if (a.x + sw < -W * .15 || a.x - sw > W * 1.15 || a.y - b.y < .8) return; const im = RL[n], [lx, lv] = pick(n, sw, RL_W[n]);
     g.globalAlpha = rlFade(zz) * Math.min(1, (zz - .5) / .5); g.drawImage(im, lx, 0, RL_W[n] >> lv, im.height >> lv, a.x - sw / 2, b.y, sw, a.y - b.y); };
-  const R = k => rlRnd(i, k); RL_ROWS[F.season]({ F, t, proj, i, z, R, put, flat, side: R(50) < .5 ? -1 : 1 }); }
+  const R = k => rlRnd(i, k), side = R(50) < .5 ? -1 : 1; RL_ROWS[F.season]({ F, t, proj, i, z, R, put, flat, side });
+  // the animal of the season rests by the course; when we come near it runs along with us for a while, then jumps away to the side
+  const b = i - (((i - 11) % 23) + 23) % 23, zb = b * RL_CELL - F.dist, run = Math.max(0, 7 - zb), zz = zb + run * .78; // b = the row where it was resting; it is drawn with the row where it is now
+  if (S.who && rlLite < 2 && b > 0 && run < 18 && Math.floor((F.dist + zz) / RL_CELL + .001) === i) { const A = RL_WHO[S.who], sd = rlRnd(b, 50) < .5 ? -1 : 1, hop = run * .42 % 1, up = run ? Math.sin(hop * Math.PI) : 0, k = !run ? 0 : up > .4 ? 1 : 2;
+    const x = sd * (2.9 + run * .1 + Math.max(0, run - 9) ** 1.5 * .3), p = proj(x, 0, zz), r = A.tall * .45 * W * .4 * p.k; g.globalAlpha = rlFade(zz) * (.24 - up * .12); g.fillStyle = "#33415C"; g.beginPath(); g.ellipse(p.x, p.y, r, r * .16, 0, 0, TAU); g.fill();
+    put("c_" + S.who + k, x, A.tall * A.h[k] / A.h[0], zz, sd < 0, run ? sd * (.5 - hop) * -.3 : Math.sin(t * 2 + b) * .012, up * .28); } }
 const RL_ROWS = {
   winter({ F, t, proj, i, z, R, put, flat, side }) {
     if (!rlLite) { // the finer things, for screens that keep up. Nothing taller than the grass stands where obstacles do: only flat things there
@@ -61,8 +69,6 @@ const RL_ROWS = {
       g.fill(); }
     if (R(55) < .3) put("berry", side * (3 + R(56) * 3), .5 + R(57) * .25, z + R(58), R(59) < .5, Math.sin(t * 1.1 + i) * .015);
     if (R(60) < .42) put("reed", -side * (2.9 + R(61) * 4), .42 + R(62) * .3, z + R(63), R(64) < .5, Math.sin(t * 1.7 + i) * .04);
-    if (i % 23 === 11) { const run = Math.max(0, 9 - z), hop = run * 1.1 % 1, x = side * (3 + run * .45); // a white hare: sits up, then hops away when we come near
-      if (run > 0) g.translate(0, -Math.sin(hop * Math.PI) * .16 * H / Math.max(.7, z)); put(run > 0 && hop > .12 && hop < .88 ? "hare1" : "hare0", x, run > 0 && hop > .12 && hop < .88 ? .3 : .42, z, side < 0, 0); if (run > 0) g.translate(0, Math.sin(hop * Math.PI) * .16 * H / Math.max(.7, z)); }
     if (z > .8 && z < 12) for (let k = 0; k < 4; k++) { const tw = Math.sin(t * 2.6 + R(70 + k) * 40); if (tw < .55) continue; // sunlight caught by the snow
       const p = proj((R(74 + k) - .5) * 9, 0, z + R(78 + k) * RL_CELL), r = H * .011 * (tw - .5) * 2 * Math.min(2, .6 + p.k * 2); g.globalAlpha = Math.min(1, (12 - z) / 4); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(p.x, p.y - r); g.quadraticCurveTo(p.x, p.y, p.x + r, p.y); g.quadraticCurveTo(p.x, p.y, p.x, p.y + r); g.quadraticCurveTo(p.x, p.y, p.x - r, p.y); g.quadraticCurveTo(p.x, p.y, p.x, p.y - r); g.fill(); }
   }

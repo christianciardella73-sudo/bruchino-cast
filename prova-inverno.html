@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><title>Bruchino · prova inverno</title><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<style>
+  html, body { margin: 0; height: 100%; background: #9BD2FF; overflow: hidden; font-family: Fredoka, system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  #stage { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; container-type: size; }
+  @media (orientation: portrait) { #stage { width: 100vh; width: 100dvh; height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); } }
+  #stage > * { position: absolute; }
+  #game { inset: 0; width: 100%; height: 100%; border: 0; touch-action: none; }
+  #start { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4cqh; background: #9BD2FF url(img/fl_bg_winter.webp) center / cover; color: #2C4A6E; text-align: center; }
+  h1 { margin: 0; font-size: clamp(22px, 9cqh, 52px); } #start p { margin: 0; font-size: clamp(14px, 5cqh, 24px); font-weight: 600; }
+  button { border: 0; border-radius: 999px; font: 700 clamp(18px, 6.5cqh, 30px) Fredoka, system-ui, sans-serif; background: #FB8C00; color: #fff; padding: 3cqh 9cqh; box-shadow: 0 5px 0 #C76A00; cursor: pointer; }
+  #cmp { display: none; left: 50%; bottom: 2.5cqh; transform: translateX(-50%); font-size: clamp(13px, 4.2cqh, 20px); padding: 1.8cqh 4cqh; background: rgba(255,248,225,.94); color: #4E342E; box-shadow: 0 3px 10px rgba(0,0,0,.25); white-space: nowrap; }
+  #fps { display: none; right: 2cqw; bottom: 2.5cqh; font-size: 13px; color: #35506F; opacity: .8; }
+</style></head><body>
+<div id="stage"><iframe id="game" allow="autoplay"></iframe>
+<div id="start"><h1>Prova: l’inverno che scorre</h1><p>Trascina il dito (o il mouse) per volare</p><button id="go">Vola</button></div>
+<button id="cmp"></button><div id="fps"></div></div>
+<script>
+const $ = id => document.getElementById(id), game = $("game"); let still = false;
+// a phone held upright: the page turns itself, the game inside is always wide
+function label() { $("cmp").textContent = still ? "Adesso vedi: com’è oggi · tocca per la prova" : "Adesso vedi: la prova · tocca per com’è oggi"; }
+function play() { try { const d = document.documentElement, p = d.requestFullscreen && d.requestFullscreen(); p && p.then(() => screen.orientation.lock("landscape").catch(() => {})).catch(() => {}); } catch (e) {}
+  $("start").style.display = "none"; game.src = "prova-inverno-volo.html?pc=1&demo=1&season=winter" + (still ? "&still=1" : "") + "&r=" + Date.now(); $("cmp").style.display = $("fps").style.display = "block"; label(); }
+$("go").onclick = play;
+$("cmp").onclick = () => { still = !still; label(); try { game.contentWindow.eval("ROLL = " + !still); } catch (e) {} };
+setInterval(() => { try { const f = game.contentWindow.eval("FPS"); if (f) $("fps").textContent = f + " fps"; } catch (e) {} }, 1000);
+addEventListener("message", e => { if (e.data && e.data.bruchinoDemo === "end") { $("start").querySelector("h1").textContent = "Ancora un volo?"; $("start").style.display = "flex"; $("cmp").style.display = "none"; } });
+</script></body></html>

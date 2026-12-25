@@ -46,7 +46,8 @@ if (!/[?&]pc=1/.test(location.search)) document.write('<script src="https://www.
 "use strict";
 const NS = "urn:x-cast:cloud.shazam.bruchino";
 const cv = document.getElementById("c"); // PC (Play Games WebView): a GPU canvas was drawn but never shown (dark screen with music) -> CPU canvas, like the Shield caches
-let g = cv.getContext("2d", /[?&]pc=1/.test(location.search) && !/[?&]tv=1/.test(location.search) ? { alpha: false, willReadFrequently: true } : { alpha: false });
+const PHONE = /[?&]phone=1/.test(location.search); // the flight inside the phone app (?pc=1&phone=1): no TV, tilt steers
+let g = cv.getContext("2d", /[?&]pc=1/.test(location.search) && !/[?&]tv=1/.test(location.search) && !PHONE ? { alpha: false, willReadFrequently: true } : { alpha: false });
 // Prepared (offscreen) canvases are kept in memory, not on the graphics chip: on the NVIDIA Shield the chip-backed ones
 // came out empty, so nothing could be prepared and every frame was drawn from scratch (slow).
 const SOFT = { willReadFrequently: true };
@@ -57,6 +58,7 @@ if (!Path2D.prototype.roundRect) Path2D.prototype.roundRect = function (x, y, w,
 };
 // …and none on the canvas either (Chrome 92: Mi Box)
 if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = Path2D.prototype.roundRect;
+let PHONE_H = 800, SLOW = 0; // a phone that cannot keep up gets fewer lines (see frame)
 let W = 1920, H = 1080, DATA = null, T0 = performance.now();
 // Chromecasts can report a 0×0 window at start-up: check the size every frame and fall back to 1080p
 function resize() {
@@ -64,6 +66,9 @@ function resize() {
   const h = innerHeight || document.documentElement.clientHeight || screen.height || 1080;
   // 1 canvas pixel per CSS pixel: a Chromecast at 959x539 dpr 2 drew a doubled canvas but never showed it
   const r = 1;
+  // a phone's screen is small and dense: draw as if it were a bigger one (up to PHONE_H lines), shown at the window's size
+  if (PHONE) { const q = Math.max(1, Math.min(devicePixelRatio || 1, PHONE_H / h)), pw = Math.round(w * q), ph = Math.round(h * q);
+    if (pw === W && ph === H) return; W = pw; H = ph; cv.width = W; cv.height = H; cv.style.width = w + "px"; cv.style.height = h + "px"; return; }
   if (w === W && h === H && cv.width === Math.round(w * r)) return;
   W = w; H = h; cv.width = Math.round(W * r); cv.height = Math.round(H * r); g.setTransform(r, 0, 0, r, 0, 0);
   // PC (Play Games WebView): 100vh came out as 0 (canvas drawn but 0 px tall) -> explicit pixel size
@@ -78,7 +83,7 @@ let NECTAR = null, BIRTH = null, JOY = -99, ROOMCLOSE = null, MSG = null, LEAVES
 const SFX = {toc: "sfx/toc.wav", boing: "sfx/boing.wav", snore: "sfx/snore.wav", chime: "sfx/chime.wav", heart: "sfx/heart.wav", crack: "sfx/crack.wav", giggle: "sfx/giggle.wav", no: "sfx/no.wav", select: "sfx/select.wav", ant: "sfx/ant.wav", ladybug: "sfx/ladybug.wav", bee: "sfx/bee.wav", snail: "sfx/snail.wav", leaf_win: "sfx/leaf_win.wav", leaf_done: "sfx/leaf_done.wav", pilot: "sfx/pilot.wav", menu_open: "sfx/menu_open.wav", menu_tick: "sfx/menu_tick.wav", world: "sfx/world.wav"};
 // ---------- sounds (the app's own) ----------
 let AC = null; const BUF = {};
-function sfxInit() { try { const A = window.AudioContext || window.webkitAudioContext; // big buffers: no crackles when drawing keeps the CPU busy
+function sfxInit() { if (/[?&]mute=1/.test(location.search)) return; try { const A = window.AudioContext || window.webkitAudioContext; // big buffers: no crackles when drawing keeps the CPU busy
   try { AC = new A({ latencyHint: "playback", sampleRate: 32000 }); } catch (e) { AC = new A(); }
   Object.keys(SFX).forEach(k => fetch(SFX[k]).then(r => r.arrayBuffer()).then(a => AC.decodeAudioData(a, b => { BUF[k] = b; }, () => {}))); } catch (e) { AC = null; } }
 function play(k, vol) { try { if (!AC || !BUF[k]) return; if (AC.state === "suspended") AC.resume();
@@ -682,12 +687,13 @@ function frame(now) {
   requestAnimationFrame(frame); // keep going even if one frame fails
   try {
     STAT.frames++;
-    FPSN++; if (now - FPST > 1000) { FPS = Math.round(FPSN * 1000 / (now - FPST)); FPSN = 0; FPST = now; }
+    FPSN++; if (now - FPST > 1000) { FPS = Math.round(FPSN * 1000 / (now - FPST)); FPSN = 0; FPST = now;
+      if (PHONE && FLIGHT) { SLOW = FPS > 5 && FPS < 40 ? SLOW + 1 : 0; if (SLOW >= 3 && PHONE_H > 400) { PHONE_H = PHONE_H > 540 ? 540 : 400; SLOW = 0; } } }
     resize();
     const t = (now - T0) / 1000;
     // the HTML splash stays at least 1.5 s and until the phone has sent the garden, then a 1.2 s cross-fade
     const fade = GOT ? Math.min(1, Math.max(0, (t - Math.max(1.5, GOT)) / 1.2)) : 0;
-    if (fade > 0) draw(now);
+    if (fade > 0 && !(PHONE && FLIGHT)) draw(now); // on the phone the flight covers the garden all the time
     if (fade > 0 && !PC) { g.save(); g.font = "600 14px sans-serif"; g.fillStyle = "rgba(255,255,255,.8)"; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillText(FPS + " fps" + (CACHE_OK ? "" : " ·"), W - 14, H - 12); g.restore(); } // temporary: frame rate check
     const sp = document.getElementById("splash"); if (sp && fade > 0) { sp.style.opacity = String(1 - fade); if (fade >= 1) sp.remove(); }
     if (ROOM || ROOMCLOSE) { const R = ROOMS[(ROOM || ROOMCLOSE).id];
@@ -701,7 +707,7 @@ function frame(now) {
       g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(MSG.text, W / 2, by + bh / 2, W * .86); g.restore(); } }
     if (FLIGHT) flightDraw(t);
     if (BIRTH) { const age = t - BIRTH.t; if (age > 11) BIRTH = null; else { g.save(); g.globalAlpha = Math.min(1, age / .6, (11 - age) / .8); birth(BIRTH.b, age, t); g.restore(); } }
-    if (STAT.frames % 60 === 1) { // what the canvas really holds (sample near the top-left)
+    if (STAT.frames % 60 === 1 && !PHONE) { // what the canvas really holds (sample near the top-left)
       STAT.cv = cv.width + "x" + cv.height + " css " + cv.clientWidth + "x" + cv.clientHeight;
       { const d = g.getImageData(20, 20, 1, 1).data; STAT.px = d[0] + "," + d[1] + "," + d[2]; } // the Shield shows the canvas only with this read-back (found by testing); elsewhere it just slows the TV down
     }
@@ -1331,7 +1337,7 @@ function flightDraw(t) {
       if (ft < 1.4) for (let j = 0; j < 18; j++) { const an = j * TAU / 18, d = ft * H * .18; g.globalAlpha = Math.max(0, 1 - ft / 1.4); g.fillStyle = col; g.beginPath(); g.arc(cxk + Math.cos(an) * d, cyk + Math.sin(an) * d + ft * ft * H * .04, H * .007, 0, TAU); g.fill(); } }
     g.globalAlpha = 1;
     if (!F.lost) for (let i = 0; i < 50; i++) { const p = ((a * .35 + i / 50) % 1); g.save(); g.translate((i * 97 % 100) / 100 * W, -20 + p * H * 1.1); g.rotate(a * 3 + i); g.fillStyle = ["#FF6F91", "#FFC93C", "#6BCB77", "#4D96FF"][i % 4]; g.fillRect(-6, -8, 12, 16); g.restore(); }
-    if (a > 9) FLIGHT = null; }
+    if (a > 9 && !PHONE) FLIGHT = null; } // the phone keeps the result, with its own buttons over it
 }
 
 // ---------- relive a birth (sent from the album) ----------

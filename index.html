@@ -780,25 +780,34 @@ function flPalsTo(F, t, proj, z) { while (F.pals.length && F.pals[F.pals.length 
 const FL_WORLDS = 8; /** Played on the phone the screen itself tilts: the edges come at about 17 degrees instead of 25, so it stays easy to see. */
 const flFeel = v => Math.max(-1, Math.min(1, v * (PHONE ? 1.5 : 1)));
 let RLJS = false; const flWorld = i => FL_SEASONS[i % 4];
-function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=13"; c.fetchPriority = "high"; c.onload = () => { if (TV) rlLite = Math.max(0, tvLevel(1)); if (PHONE || tvLevel() !== -1 && TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
+function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=14"; c.fetchPriority = "high"; c.onload = () => { if (TV) rlLite = Math.max(0, tvLevel(1)); if (PHONE || tvLevel() !== -1 && TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
 if (PHONE) rollLoad();
 // A TV finds out by itself: the first time it draws the running landscape before the 3-2-1 and counts the frames, taking scenery away until it is smooth enough; below ROLL_MIN with the least scenery it plays the still painting.
 // The answer is remembered (level, or -1 = still; asked again after a week, or when ROLL_KEY's number goes up because the landscape got lighter).
-const ROLL_MIN = 13, ROLL_KEY = "bruchinoRoll1";
+const ROLL_MIN = 13, ROLL_KEY = "bruchinoRoll2";
 function tvLevel(none) { try { const r = JSON.parse(localStorage.getItem(ROLL_KEY) || "null"); if (r && (r.lv >= 0 || Date.now() - r.at < 7 * 864e5)) return r.lv; } catch (e) {} return none; }
 function tvSave(lv) { try { localStorage.setItem(ROLL_KEY, JSON.stringify({ lv, at: Date.now() })); } catch (e) {} }
+/** Too slow while looking: the first time only this season is still and it looks again at the next one (or at the next flight), because some TVs just start badly; the second time it is the answer. */
+function rollMiss(F) { let n = 1; try { n = 1 + +(localStorage.getItem(ROLL_KEY + "miss") || 0); localStorage.setItem(ROLL_KEY + "miss", n > 1 ? 0 : 1); } catch (e) {} if (n > 1) return rollStop(F);
+  F.rolled = false; F.rollT = 0; F.probe = null; rlLite = 1; F.dist = 0; flRow(F); }
 function rollStop(F) { F.roll = F.rolled = false; F.auto = false; F.probe = null; tvSave(-1); F.dist = 0; flRow(F); }
-/** One look per level: half a second to settle, then almost a second of counting. */
+/** One look per level: a moment to settle (longer at the very start: the Shield stutters there), then almost a second of counting. Fewer lines only after two bad looks. */
 function rollProbe(F, t) { const P = F.probe; F.t0 = t; F.cd = -2;
-  if (!P.from) { P.from = t + .6; P.n = 0; if (!P.since) P.since = t; return; } if (t < P.from) { P.a = t; return; } if (!P.a) P.a = t; P.n++;
+  if (!P.from) { P.from = t + (P.since ? .6 : 1.6); P.n = 0; if (!P.since) P.since = t; return; } if (t < P.from) { P.a = t; return; } if (!P.a) P.a = t; P.n++;
   if (t - P.a < .9) return; const fps = P.n / (t - P.a);
   if (fps >= 45 && rlLite === 1 && !P.down) rlLite = 0; // plenty of room: everything
-  else if (fps < 16 && rlLite < RL_LEAST) { rlLite = Math.min(RL_LEAST, rlLite + (fps < 9 ? 2 : 1)); P.down = true; P.from = 0; P.a = 0; return; }
+  else if (rlLite === 3 && fps < ROLL_MIN && !P.sure) { P.sure = true; P.from = 0; P.a = 0; return; }
+  else if (fps < (rlLite === 3 ? ROLL_MIN : 16) && rlLite < RL_LEAST) { rlLite = rlLite === 3 ? 4 : Math.min(3, rlLite + (fps < 9 ? 2 : 1)); P.down = true; P.from = 0; P.a = 0; return; }
   else if (fps < ROLL_MIN && fps >= 10 && !P.again) { P.again = true; P.from = 0; P.a = 0; return; } // so close: one more look before giving up for a week
-  else if (fps < ROLL_MIN) { rollStop(F); F.cd = -1; return; }
+  else if (fps < ROLL_MIN) { rollMiss(F); F.cd = -1; return; }
   F.probe = null; F.cd = -1; tvSave(rlLite); }
-/** After a season or a crash: was it playable? The course is not the same in the two worlds, so only here it can change. */
-function rollJudge(F) { if (F.auto && F.rolled && F.secs >= 5) { if (F.sum / F.secs < ROLL_MIN && rlLite >= RL_LEAST) rollStop(F); else tvSave(rlLite); } F.secs = F.sum = 0; }
+/** After a season or a crash: was it playable? The course is not the same in the two worlds, so only here it can change; and only here a TV gets more or fewer lines. With room to spare the scenery comes back, one or two steps. */
+function rollJudge(F) { if (F.auto && F.rolled && F.secs >= 5) { const fps = F.sum / F.secs;
+    if (fps < ROLL_MIN && rlLite >= RL_LEAST) rollStop(F);
+    else { if (fps < ROLL_MIN && rlLite === 3) { rlLite = 4; if (rlUp) rlTop = 4; }
+      else { const to = Math.max(rlTop, rlLite - (fps >= 40 && rlLite > 2 ? 2 : fps >= [99, 45, 28, 24, 19][rlLite] ? 1 : 0)); if (to < rlLite) { rlLite = to; rlUp = true; } }
+      tvSave(rlLite); } }
+  F.secs = F.sum = 0; }
 const rollHere = s => typeof rlReady === "function" && rlReady(s);
 function flRow(F) { const c = flCourse(F.seed, F.leg); F.obs = F.rolled ? rlAir(c, F.seed * 4 + F.leg, F.season) : c.obs; F.L = c.L; }
 function rollStart(F, now) { rollLoad(); F.roll = true; F.rolled = false; F.rollT = now; }

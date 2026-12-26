@@ -19,8 +19,12 @@ function rlLoad(s) { const S = RLS[s]; if (!S || S.im) return; S.im = {}; Object
 function rlPart(s) { const S = RLS[s]; return S && S.im ? Object.keys(S.im).length / Object.keys(S.pics).length : 0; }
 function rlReady(s) { const S = RLS[s]; return !!S && !!S.im && Object.keys(S.im).length === Object.keys(S.pics).length; }
 const RL_SIDE = .7; // the course is this much narrower than over the still painting: the camera follows less sideways (ground and obstacles together) and the butterfly still stays on the screen
-/** A slow screen gets less scenery, one step at a time; it never goes back during the visit, so nothing flickers. 0 = everything, 1 = fewer fine things, 2 = no clouds either; only on a TV: 3 = plants born nearer, thicker strips, 4 = fewer lines too (see resize). A TV starts from 1. */
-const RL_LEAST = PHONE ? 2 : 4; let rlLite = PHONE ? 0 : 1, rlSlow = 0; function rlPace(fps) { rlSlow = fps > 3 && fps < (PHONE ? 26 : rlLite ? 16 : 30) ? rlSlow + 1 : 0; if (rlSlow >= 3 && rlLite < RL_LEAST) { rlLite++; rlSlow = 0; } }
+/** A slow screen gets less scenery, one step at a time. 0 = everything, 1 = fewer fine things, 2 = no clouds either; only on a TV: 3 = plants born nearer, thicker strips, 4 = fewer lines too (see resize). A TV starts from 1.
+ *  While flying a TV never goes to 4 or leaves it: changing the lines shows black for a moment on the Shield (rollJudge does it between seasons). */
+const RL_LEAST = PHONE ? 2 : 4; let rlLite = PHONE ? 0 : 1, rlSlow = 0, rlFast = 0, rlTop = 0, rlUp = false; // rlTop: the richest level still allowed; one climbed to (rlUp) and found too heavy is not tried again
+function rlPace(fps) { rlSlow = fps > 3 && fps < (PHONE ? 26 : rlLite ? 16 : 30) ? rlSlow + 1 : 0; rlFast = fps >= 32 ? rlFast + 1 : 0;
+  if (rlSlow >= 3 && rlLite < (PHONE ? 2 : 3)) { rlLite++; rlSlow = 0; if (rlUp) rlTop = rlLite; }
+  else if (!PHONE && rlLite === 3 && rlFast >= 5 && rlTop < 3) { rlLite = 2; rlFast = 0; rlUp = true; } } // it was only a slow start
 /** Sky, hills, drifting clouds and the ground running under us. */
 function rlGround(F, t, proj, cx, ch, hy) { const S = RLS[F.season], RL = S.im;
   // the hills stay far away, as big as in the painting: they only slide a little (turns, and a long slow curve) and come closer by a hair

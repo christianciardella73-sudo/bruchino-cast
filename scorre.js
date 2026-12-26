@@ -63,16 +63,17 @@ function rlRow(F, t, proj, i) { const z = i * RL_CELL - F.dist; const end = rlLi
   const R = k => rlRnd(i, k), side = R(50) < .5 ? -1 : 1; RL_ROWS[F.season]({ F, t, proj, i, z, R, put, flat, side }); }
 const RL_ROWS = {
   winter({ F, t, proj, i, z, R, put, flat, side }) {
-    if (!rlLite) { // the finer things, for screens that keep up. Nothing taller than the grass stands where obstacles do: only flat things there
-    const d = i * RL_CELL, prints = Math.sin(d * .11) * 2.3 + Math.sin(d * .043) * 1.2; if (R(51) < .16) flat("pond", (prints > 0 ? -1 : 1) * (1.3 + R(52) * 3.4), z, 1 + R(54) * .9, .5 + R(53) * .5); // a frozen pond, never across the footprints
+    // a frozen pond now and then, never across the footprints. Nothing taller than the grass stands where obstacles do: only flat things there
+    const d = i * RL_CELL, prints = Math.sin(d * .11) * 2.3 + Math.sin(d * .043) * 1.2; if (R(51) < .16) flat("pond", (prints > 0 ? -1 : 1) * (1.3 + R(52) * 3.4), z, 1 + R(54) * .9, .5 + R(53) * .5);
+    if (!rlLite) { // the finer things, for screens that keep up
     if (z > .5 && z < 13) { g.fillStyle = "#B4C1EE"; g.globalAlpha = Math.min(.9, (13 - z) / 5) * Math.min(1, (z - .5) / .5); g.beginPath(); // a hare's footprints, one long wandering line
       for (let j = 0; j < 2; j++) { const zz = z + j * .9, d = F.dist + zz, x = Math.sin(d * .11) * 2.3 + Math.sin(d * .043) * 1.2; [[-.09, .2, .055], [.09, .2, .055], [-.03, -.1, .035], [.03, -.22, .035]].forEach(([dx, dz, r]) => { const p = proj(x + dx, 0, Math.max(.4, zz + dz)), rx = r * W * .4 * p.k, ry = Math.max(.6, (p.y - H * .4) * r * 2.4 * p.k); g.moveTo(p.x + rx, p.y); g.ellipse(p.x, p.y, rx, Math.min(ry, rx * .62), 0, 0, TAU); }); }
       g.fill(); }
-    if (R(55) < .3) put("berries", side * (3 + R(56) * 3), .5 + R(57) * .25, z + R(58), R(59) < .5, Math.sin(t * 1.1 + i) * .015);
     if (R(60) < .42) put("reed", -side * (2.9 + R(61) * 4), .42 + R(62) * .3, z + R(63), R(64) < .5, Math.sin(t * 1.7 + i) * .04);
     if (z > .8 && z < 12) for (let k = 0; k < 4; k++) { const tw = Math.sin(t * 2.6 + R(70 + k) * 40); if (tw < .55) continue; // sunlight caught by the snow
       const p = proj((R(74 + k) - .5) * 9, 0, z + R(78 + k) * RL_CELL), r = H * .011 * (tw - .5) * 2 * Math.min(2, .6 + p.k * 2); g.globalAlpha = Math.min(1, (12 - z) / 4); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(p.x, p.y - r); g.quadraticCurveTo(p.x, p.y, p.x + r, p.y); g.quadraticCurveTo(p.x, p.y, p.x, p.y + r); g.quadraticCurveTo(p.x, p.y, p.x - r, p.y); g.quadraticCurveTo(p.x, p.y, p.x, p.y - r); g.fill(); }
   }
+    if (R(55) < .3) put("berries", side * (3 + R(56) * 3), .5 + R(57) * .25, z + R(58), R(59) < .5, Math.sin(t * 1.1 + i) * .015);
   if (R(1) < .4) put(R(2) < .5 ? "drift0" : "drift1", (R(3) - .5) * 17, .3 + R(4) * .25, z + .3, R(5) < .5);
   for (let k = 0; k < (rlLite ? 3 : 4); k++) { const q = 30 + k * 6, x = (R(q) - .5) * 13, mid = Math.abs(x) < 3.4; if (R(q + 1) < (mid ? .45 : .95))
     put("bells", x, mid ? .13 + R(q + 3) * .07 : (R(q + 2) < .8 ? .3 : .18) + R(q + 3) * .24, z + R(q + 4) * .6, R(q + 5) < .5, Math.sin(t * 1.6 + x * 2) * .03); }

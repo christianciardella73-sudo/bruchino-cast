@@ -1,14 +1,14 @@
 // ---------- The landscape that runs towards us (loaded by index.html: on the phone, and on the TVs that keep up with it, see rollProbe) ----------
 // Sky and hills stay far away, as in the painting; the ground runs under us in strips; what grows on it is decided row by row from the distance flown, so there is no list to keep.
 const RL_FAR = 36, RL_CELL = 1.8; // how far the scenery is born; a row of it every so many units
-/** Each season: the prefix of its pictures (img/fl_<pre>_<name>.webp, made by art.py and art_seasons.py), the width of each full picture (1/2, 1/4 and 1/8 stand beside it), the painting's rows above the horizon,
+/** Each season: the prefix of its pictures (img/fl_<pre>_<name>.webp, made by art.py, art_seasons.py and, the illustrated plants, plants.py), the width of each full picture (1/2, 1/4 and 1/8 stand beside it), the painting's rows above the horizon,
  *  the ground (units and pixels of a tile, how far it is seen, the colour beyond) and its clouds [picture, x, height, size, direction]. */
 const RLS = {
-  winter: { pre: "w", ver: 6, pics: { sky: 0, cloud0: 0, cloud1: 0, cloud2: 0, ground: 0, drop0: 340, drop1: 240, drop2: 130, drift0: 640, drift1: 560, berry: 280, reed: 260, ice: 420 }, hor: 346, tx: 11, tz: 8, pw: 256, ph: 256, n: 6, half: false, see: 18, base: "#F3F5FF", top: "#9BD2FF",
+  winter: { pre: "w", ver: 6, pics: { sky: 0, cloud0: 0, cloud1: 0, cloud2: 0, ground: 0, bells: 320, drift0: 640, drift1: 560, berries: 280, reed: 260, pond: 420 }, hor: 346, tx: 11, tz: 8, pw: 256, ph: 256, n: 6, half: false, see: 18, base: "#F3F5FF", top: "#9BD2FF",
     clouds: [["cloud1", .10, .30, .3, 1], ["cloud0", .42, .17, .11, 1], ["cloud2", .66, .23, .13, 1], ["cloud1", .93, .27, .26, -1], ["cloud0", .22, .12, .09, -1]] },
-  spring: { pre: "p", ver: 2, pics: { sky: 0, "w_cloud0": 0, "w_cloud2": 0, ground: 0, fl0: 300, fl1: 300, fl2: 220, grass: 220, clock: 200 }, hor: 285, base: "#BFD183", top: "#8CC0F5", clouds: [["w_cloud0", .36, .28, .1, 1], ["w_cloud2", .72, .33, .1, -1]] },
-  summer: { pre: "s", ver: 2, pics: { sky: 0, cloud0: 0, cloud2: 0, ground: 0, sun0: 260, sun1: 280, wheat: 260, mix: 280, daisy: 200 }, hor: 326, base: "#DDB860", top: "#A5809E", clouds: [["cloud0", .3, .24, .08, 1], ["cloud2", .74, .3, .09, -1]] },
-  autumn: { pre: "a", ver: 3, pics: { sky: 0, cloud0: 0, cloud2: 0, ground: 0, bush0: 340, bush1: 320, grass: 220, leaf0: 220, leaf1: 220, leaf2: 220 }, hor: 337, base: "#DBA649", top: "#FDB676", clouds: [["cloud0", .4, .3, .1, 1], ["cloud2", .66, .22, .1, -1]] },
+  spring: { pre: "p", ver: 2, pics: { sky: 0, "w_cloud0": 0, "w_cloud2": 0, ground: 0, flora0: 300, flora1: 300, grass: 220, puffs: 250 }, hor: 285, base: "#BFD183", top: "#8CC0F5", clouds: [["w_cloud0", .36, .28, .1, 1], ["w_cloud2", .72, .33, .1, -1]] },
+  summer: { pre: "s", ver: 2, pics: { sky: 0, cloud0: 0, cloud2: 0, ground: 0, suns: 330, wheat: 260, poppies: 280 }, hor: 326, base: "#DDB860", top: "#A5809E", clouds: [["cloud0", .3, .24, .08, 1], ["cloud2", .74, .3, .09, -1]] },
+  autumn: { pre: "a", ver: 3, pics: { sky: 0, cloud0: 0, cloud2: 0, ground: 0, mums: 340, grass: 220, leaf0: 220, leaf1: 220, leaf2: 220 }, hor: 337, base: "#DBA649", top: "#FDB676", clouds: [["cloud0", .4, .3, .1, 1], ["cloud2", .66, .22, .1, -1]] },
 };
 ["spring", "summer", "autumn"].forEach(s => Object.assign(RLS[s], { tx: 22, tz: 16, pw: 512, ph: 512, n: 4, half: true, see: 34 }));
 /** Asks for the pictures of a season (only once); rlReady says when they are all here. */
@@ -64,30 +64,30 @@ function rlRow(F, t, proj, i) { const z = i * RL_CELL - F.dist; const end = rlLi
 const RL_ROWS = {
   winter({ F, t, proj, i, z, R, put, flat, side }) {
     if (!rlLite) { // the finer things, for screens that keep up. Nothing taller than the grass stands where obstacles do: only flat things there
-    if (R(51) < .16) flat("ice", (R(52) - .5) * 9, z, 1 + R(54) * .9, .5 + R(53) * .5); // a frozen puddle
+    const d = i * RL_CELL, prints = Math.sin(d * .11) * 2.3 + Math.sin(d * .043) * 1.2; if (R(51) < .16) flat("pond", (prints > 0 ? -1 : 1) * (1.3 + R(52) * 3.4), z, 1 + R(54) * .9, .5 + R(53) * .5); // a frozen pond, never across the footprints
     if (z > .5 && z < 13) { g.fillStyle = "#B4C1EE"; g.globalAlpha = Math.min(.9, (13 - z) / 5) * Math.min(1, (z - .5) / .5); g.beginPath(); // a hare's footprints, one long wandering line
       for (let j = 0; j < 2; j++) { const zz = z + j * .9, d = F.dist + zz, x = Math.sin(d * .11) * 2.3 + Math.sin(d * .043) * 1.2; [[-.09, .2, .055], [.09, .2, .055], [-.03, -.1, .035], [.03, -.22, .035]].forEach(([dx, dz, r]) => { const p = proj(x + dx, 0, Math.max(.4, zz + dz)), rx = r * W * .4 * p.k, ry = Math.max(.6, (p.y - H * .4) * r * 2.4 * p.k); g.moveTo(p.x + rx, p.y); g.ellipse(p.x, p.y, rx, Math.min(ry, rx * .62), 0, 0, TAU); }); }
       g.fill(); }
-    if (R(55) < .3) put("berry", side * (3 + R(56) * 3), .5 + R(57) * .25, z + R(58), R(59) < .5, Math.sin(t * 1.1 + i) * .015);
+    if (R(55) < .3) put("berries", side * (3 + R(56) * 3), .5 + R(57) * .25, z + R(58), R(59) < .5, Math.sin(t * 1.1 + i) * .015);
     if (R(60) < .42) put("reed", -side * (2.9 + R(61) * 4), .42 + R(62) * .3, z + R(63), R(64) < .5, Math.sin(t * 1.7 + i) * .04);
     if (z > .8 && z < 12) for (let k = 0; k < 4; k++) { const tw = Math.sin(t * 2.6 + R(70 + k) * 40); if (tw < .55) continue; // sunlight caught by the snow
       const p = proj((R(74 + k) - .5) * 9, 0, z + R(78 + k) * RL_CELL), r = H * .011 * (tw - .5) * 2 * Math.min(2, .6 + p.k * 2); g.globalAlpha = Math.min(1, (12 - z) / 4); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(p.x, p.y - r); g.quadraticCurveTo(p.x, p.y, p.x + r, p.y); g.quadraticCurveTo(p.x, p.y, p.x, p.y + r); g.quadraticCurveTo(p.x, p.y, p.x - r, p.y); g.quadraticCurveTo(p.x, p.y, p.x, p.y - r); g.fill(); }
   }
   if (R(1) < .4) put(R(2) < .5 ? "drift0" : "drift1", (R(3) - .5) * 17, .3 + R(4) * .25, z + .3, R(5) < .5);
   for (let k = 0; k < (rlLite ? 3 : 4); k++) { const q = 30 + k * 6, x = (R(q) - .5) * 13, mid = Math.abs(x) < 3.4; if (R(q + 1) < (mid ? .45 : .95))
-    put(mid ? "drop2" : R(q + 2) < .45 ? "drop0" : R(q + 2) < .8 ? "drop1" : "drop2", x, mid ? .16 + R(q + 3) * .08 : .36 + R(q + 3) * .32, z + R(q + 4) * .6, R(q + 5) < .5, Math.sin(t * 1.6 + x * 2) * .03); }
+    put("bells", x, mid ? .13 + R(q + 3) * .07 : (R(q + 2) < .8 ? .3 : .18) + R(q + 3) * .24, z + R(q + 4) * .6, R(q + 5) < .5, Math.sin(t * 1.6 + x * 2) * .03); }
   },
   // the painting's long rows of flowers, one every 2.75 units (they are painted on the ground too): low next to the course, taller outside
   spring({ t, i, z, R, put }) { for (let half = 1; half >= 0; half--) for (let j = -4; j < 4; j++) { const q = 100 + half * 40 + j * 4, x = (j + .5) * 2.75, inner = Math.abs(x) < 2.8, out = Math.abs(x) > 9; if (R(q) > (rlLite ? .45 : inner ? .97 : out ? .55 : .9) || (rlLite > 1 && out)) continue;
-      const r = R(q + 1), n = inner ? (r < .85 ? "fl2" : "grass") : r < .42 ? "fl0" : r < .8 ? "fl1" : r < .92 ? "fl2" : "clock"; put(n, x + (R(q + 2) - .5) * (inner ? .7 : .9), (inner ? .17 : n === "fl2" ? .26 : .42) + R(q + 3) * (inner ? .07 : .2), z + (half + R(q + 2) * .8) * .9, r * 10 % 1 < .5, Math.sin(t * 1.6 + x * 2 + i) * .03); }
+      const r = R(q + 1), n = inner && r > .85 ? "grass" : r < .42 ? "flora0" : r < .84 ? "flora1" : "puffs"; put(n, x + (R(q + 2) - .5) * (inner ? .7 : .9), (inner ? .17 : .42) + R(q + 3) * (inner ? .07 : .2), z + (half + R(q + 2) * .8) * .9, r * 10 % 1 < .5, Math.sin(t * 1.6 + x * 2 + i) * .03); }
     for (let k = 0; k < 4; k++) if (R(400 + k) < (rlLite ? .3 : .7)) put("grass", (R(410 + k) - .5) * 14, .1 + R(420 + k) * .08, z + R(430 + k), R(440 + k) < .5, Math.sin(t * 1.9 + i + k) * .04); },
   // two walls of sunflowers, wheat between them and the path, daisies and poppies along it
   summer({ t, i, z, R, put }) { for (let half = 1; half >= 0; half--) { const zz = z + half * .9;
-      for (const s of [-1, 1]) for (let l = 2; l >= 0; l--) { const q = 100 + half * 60 + l * 6 + s * 2; if (R(q) > (rlLite ? .55 : .92) || (rlLite > 1 && l === 2)) continue; put(R(q + 1) < .55 ? "sun0" : "sun1", s * (4.5 + l * .95 + R(q + 2) * .5), 1.0 + l * .12 + R(q + 3) * .22, zz + l * .25, s < 0, Math.sin(t * 1.1 + i + l) * .015); }
-      for (const s of [-1, 1]) { const q = 200 + half * 20 + s * 5; if (R(q) < (rlLite ? .4 : .8)) put("wheat", s * (2.9 + R(q + 1) * .9), .3 + R(q + 2) * .14, zz, R(q + 3) < .5, Math.sin(t * 1.5 + i * .7 + half) * .06); if (R(q + 1) < .45) put(R(q + 2) < .4 && R(q + 3) > .3 ? "mix" : "daisy", s * (.9 + R(q + 3) * 1.5), .14 + R(q + 4) * .07, zz + .2, R(q) < .3, Math.sin(t * 1.8 + i) * .03); } } },
+      for (const s of [-1, 1]) for (let l = 2; l >= 0; l--) { const q = 100 + half * 60 + l * 6 + s * 2; if (R(q) > (rlLite ? .55 : .92) || (rlLite > 1 && l === 2)) continue; put("suns", s * (4.5 + l * .95 + R(q + 2) * .5), 1.0 + l * .12 + R(q + 3) * .22, zz + l * .25, s < 0, Math.sin(t * 1.1 + i + l) * .015); }
+      for (const s of [-1, 1]) { const q = 200 + half * 20 + s * 5; if (R(q) < (rlLite ? .4 : .8)) put("wheat", s * (2.9 + R(q + 1) * .9), .3 + R(q + 2) * .14, zz, R(q + 3) < .5, Math.sin(t * 1.5 + i * .7 + half) * .06); if (R(q + 1) < .45) put("poppies", s * (.9 + R(q + 3) * 1.5), .14 + R(q + 4) * .07, zz + .2, R(q) < .3, Math.sin(t * 1.8 + i) * .03); } } },
   // leaves lying everywhere, beds of autumn flowers on the two sides
   autumn({ t, i, z, R, put, flat }) { for (let k = 0; k < (rlLite ? 4 : 12); k++) { const q = 300 + k * 6, w = .16 + R(q) * .2; flat("leaf" + Math.floor(R(q + 1) * 3), (R(q + 2) - .5) * 11, z + R(q + 3) * RL_CELL, w, w * 1.15); }
-    for (let half = 1; half >= 0; half--) for (const s of [-1, 1]) for (let l = 1; l >= 0; l--) { const q = 100 + half * 60 + l * 8 + s * 3; if (R(q) > (rlLite ? .5 : .88)) continue; put(R(q + 1) < .5 ? "bush0" : "bush1", s * (3.7 + l * 1.5 + R(q + 2) * .8), .42 + R(q + 3) * .22, z + half * .9 + l * .3, R(q + 4) < .5, Math.sin(t * 1.3 + i + l) * .02); }
+    for (let half = 1; half >= 0; half--) for (const s of [-1, 1]) for (let l = 1; l >= 0; l--) { const q = 100 + half * 60 + l * 8 + s * 3; if (R(q) > (rlLite ? .5 : .88)) continue; put("mums", s * (3.7 + l * 1.5 + R(q + 2) * .8), .35 + R(q + 3) * .19, z + half * .9 + l * .3, R(q + 4) < .5, Math.sin(t * 1.3 + i + l) * .02); }
     for (let k = 0; k < 4; k++) if (R(400 + k) < (rlLite ? .4 : .75)) put("grass", (R(410 + k) - .5) * 13, .11 + R(420 + k) * .09, z + R(430 + k), R(440 + k) < .5, Math.sin(t * 1.7 + i + k) * .05); },
 };
 /** Everything painted further away than z (and not drawn yet), far to near: called between one obstacle and the next. */

@@ -1,4 +1,4 @@
-// ---------- The landscape that runs towards us (loaded by index.html where it is used: always on the phone, on a TV only from the hidden menu) ----------
+// ---------- The landscape that runs towards us (loaded by index.html: on the phone, and on the TVs that keep up with it, see rollProbe) ----------
 // Sky and hills stay far away, as in the painting; the ground runs under us in strips; what grows on it is decided row by row from the distance flown, so there is no list to keep.
 const RL_FAR = 36, RL_CELL = 1.8; // how far the scenery is born; a row of it every so many units
 /** Each season: the prefix of its pictures (img/fl_<pre>_<name>.webp, made by art.py and art_seasons.py), the width of each full picture (1/2, 1/4 and 1/8 stand beside it), the painting's rows above the horizon,
@@ -19,8 +19,8 @@ function rlLoad(s) { const S = RLS[s]; if (!S || S.im) return; S.im = {}; Object
 function rlPart(s) { const S = RLS[s]; return S && S.im ? Object.keys(S.im).length / Object.keys(S.pics).length : 0; }
 function rlReady(s) { const S = RLS[s]; return !!S && !!S.im && Object.keys(S.im).length === Object.keys(S.pics).length; }
 const RL_SIDE = .7; // the course is this much narrower than over the still painting: the camera follows less sideways (ground and obstacles together) and the butterfly still stays on the screen
-/** A slow screen gets less scenery, one step at a time (0 = everything, 2 = least); it never goes back during the visit, so nothing flickers. A TV starts from 1. */
-let rlLite = PHONE ? 0 : 1, rlSlow = 0; function rlPace(fps) { rlSlow = fps > 3 && fps < 26 ? rlSlow + 1 : 0; if (rlSlow >= 3 && rlLite < 2) { rlLite++; rlSlow = 0; } }
+/** A slow screen gets less scenery, one step at a time; it never goes back during the visit, so nothing flickers. 0 = everything, 1 = fewer fine things, 2 = no clouds either; only on a TV: 3 = plants born nearer, thicker strips, 4 = fewer lines too (see resize). A TV starts from 1. */
+const RL_LEAST = PHONE ? 2 : 4; let rlLite = PHONE ? 0 : 1, rlSlow = 0; function rlPace(fps) { rlSlow = fps > 3 && fps < (PHONE ? 26 : rlLite ? 16 : 30) ? rlSlow + 1 : 0; if (rlSlow >= 3 && rlLite < RL_LEAST) { rlLite++; rlSlow = 0; } }
 /** Sky, hills, drifting clouds and the ground running under us. */
 function rlGround(F, t, proj, cx, ch, hy) { const S = RLS[F.season], RL = S.im;
   // the hills stay far away, as big as in the painting: they only slide a little (turns, and a long slow curve) and come closer by a hair
@@ -28,30 +28,32 @@ function rlGround(F, t, proj, cx, ch, hy) { const S = RLS[F.season], RL = S.im;
   g.fillStyle = S.top; g.fillRect(-W * .2, -H * .4, W * 1.4, hy - sh + H * .4 + 4); // only what the picture leaves free
   g.drawImage(im, 0, 0, im.width, S.hor, sx, hy - sh + H * .004, sw, sh);
   if (F.season === "spring") { g.save(); g.globalAlpha = .3; g.lineWidth = H * .026; ["#FF5252", "#FFB74D", "#FFF176", "#81C784", "#64B5F6", "#BA68C8"].forEach((c, i) => { g.strokeStyle = c; g.beginPath(); g.arc(W * .72 - cx * W * .03 - slide, hy + H * .06, H * (.4 - i * .025), Math.PI * 1.05, Math.PI * 1.95); g.stroke(); }); g.restore(); } // the rainbow stands behind the meadow
-  S.clouds.slice(0, 5 - rlLite * 2).forEach(([n, x, y, h, dir]) => { const c = RL[n], hh = H * h * .8, w = hh * c.width / c.height, sp = 1.5; // wider than the screen: they come in and go out unseen
+  S.clouds.slice(0, Math.max(0, 5 - rlLite * 2)).forEach(([n, x, y, h, dir]) => { const c = RL[n], hh = H * h * .8, w = hh * c.width / c.height, sp = 1.5; // wider than the screen: they come in and go out unseen
     const px = (((x + t * (.0035 + h * .012)) % sp + sp) % sp - .25) * W - cx * W * .03 * (1 + h) - slide * .6; g.save(); g.translate(px, hy - H * (.4 - y) - hh * .2); g.scale(dir, 1); g.drawImage(c, -w / 2, -hh / 2, w, hh); g.restore(); });
   // the ground, one strip after the other: far ones thin, near ones thick
   const tex = RL.ground, bot = H * 1.18, x0 = -W * .12, wd = W * 1.24, D = ch * H * 1.1, row = S.ph + 48, solid = S.see * .39; g.fillStyle = S.base; g.fillRect(x0, hy, wd, D / solid + H * .03); // under the far strips only: the near ones are solid
-  for (let y = hy + D / S.see; y < bot;) { const st = Math.max(2, Math.min(H * (.018 + rlLite * .004), (y - hy) * (.055 + rlLite * .008))), z = D / (y + st / 2 - hy), z1 = D / (y + st - hy), z0 = D / (y - hy);
+  for (let y = hy + D / S.see; y < bot;) { const st = Math.max(2, Math.min(H * (.018 + Math.min(3, rlLite) * .004), (y - hy) * (.055 + Math.min(3, rlLite) * .008))), z = D / (y + st / 2 - hy), z1 = D / (y + st - hy), z0 = D / (y - hy);
     const jump = (z0 - z1) / S.tz * S.ph, lv = jump < 5 ? 0 : jump < 11 ? 1 : jump < 24 ? 2 : 3; // pixels skipped from a strip to the next: the smoother version hides them
     const small = S.half && lv > 1, pw = small ? S.pw / 2 : S.pw, n = small ? S.n * 2 : S.n; // far away many tiles fit: they are stored half as wide
     const k = W * .4 / z, u = ((cx + (x0 - W / 2) / k) / S.tx % 1 + 1) % 1, un = wd / k / S.tx; // where the strip starts, in tiles, and how many it spans
     const v = ((-(F.dist + z0) / S.tz) % 1 + 1) % 1, vh = Math.min(46, Math.max(1, jump));
-    const near = S.half ? Math.min(1, Math.max(0, (z - 3.2) / 4.5)) : 1; // right under us only the soft colours: the real plants give the detail
+    const near = S.half ? Math.min(1, Math.max(0, rlLite > 2 ? (z - 4) / 1.5 : (z - 3.2) / 4.5)) : 1; // right under us only the soft colours: the real plants give the detail
     if (near < 1) { g.globalAlpha = 1; g.drawImage(tex, u * S.pw, v * S.ph + 4 * row, un * S.pw, vh, x0, y, wd, st + .6); }
     if (near > 0 && u + un < n) { g.globalAlpha = near * Math.max(0, Math.min(1, (S.see - z) / (S.see - solid))); g.drawImage(tex, u * pw, v * S.ph + lv * row, un * pw, vh, x0, y, wd, st + .6); }
     y += st; }
   g.globalAlpha = 1; }
 /** How visible at that distance: from nothing at the horizon, slowly, so nobody sees it being born (obstacles too). */
 function rlFade(z) { const k = Math.max(0, Math.min(1, (RL_FAR - z) / 20)); return k * k * (3 - 2 * k); }
+/** The same for what grows on the ground: on the slowest TVs it is born nearer (a third fewer things to draw). */
+function rlGrow(z) { if (rlLite < 3) return rlFade(z); const k = Math.max(0, Math.min(1, (24 - z) / 12)); return k * k * (3 - 2 * k); }
 /** What grows on one row. put(picture, x, height, distance, mirrored, sway) stands it up; flat(picture, x, distance, width, depth) lays it down. Nothing taller than the grass stands where obstacles do (|x| < 2.8). */
-function rlRow(F, t, proj, i) { const z = i * RL_CELL - F.dist; if (z < -.9 || z > RL_FAR) return; const S = RLS[F.season], RL = S.im, RL_W = S.pics;
+function rlRow(F, t, proj, i) { const z = i * RL_CELL - F.dist; const end = rlLite > 2 ? 23.5 : RL_FAR - 2.5; if (z < -.9 || z > end + 2.5) return; const S = RLS[F.season], RL = S.im, RL_W = S.pics;
   const pick = (n, w, max) => { const lv = Math.max(0, Math.min(3, Math.floor(Math.log2(max / w)))); let lx = 0; for (let j = 0; j < lv; j++) lx += (RL_W[n] >> j) + 4; return [lx, lv]; }; // the stored size nearest to the one needed
-  const put = (n, x, h, zz, flip, sway) => { if (zz < .5 || zz > RL_FAR - 2.5) return; // each thing by its own distance, not by its row's: it fades in and out, never at once
+  const put = (n, x, h, zz, flip, sway) => { if (zz < .5 || zz > end) return; // each thing by its own distance, not by its row's: it fades in and out, never at once
     const im = RL[n], p = proj(x, 0, zz), hh = h * H * 1.1 * p.k, w = hh * RL_W[n] / im.height; if (p.x + w < -W * .15 || p.x - w > W * 1.15) return; const [lx, lv] = pick(n, hh, im.height);
-    g.globalAlpha = Math.min(rlFade(zz), (zz - .5) / .5); g.save(); g.translate(p.x, p.y + hh * .05); if (sway) g.rotate(sway); if (flip) g.scale(-1, 1); g.drawImage(im, lx, 0, RL_W[n] >> lv, im.height >> lv, -w / 2, -hh, w, hh); g.restore(); };
-  const flat = (n, x, zz, w, d) => { if (zz < .5 || zz > RL_FAR - 2.5) return; const a = proj(x, 0, zz), b = proj(x, 0, zz + d), sw = w * W * .4 * a.k; if (a.x + sw < -W * .15 || a.x - sw > W * 1.15 || a.y - b.y < .8) return; const im = RL[n], [lx, lv] = pick(n, sw, RL_W[n]);
-    g.globalAlpha = rlFade(zz) * Math.min(1, (zz - .5) / .5); g.drawImage(im, lx, 0, RL_W[n] >> lv, im.height >> lv, a.x - sw / 2, b.y, sw, a.y - b.y); };
+    g.globalAlpha = Math.min(rlGrow(zz), (zz - .5) / .5); g.save(); g.translate(p.x, p.y + hh * .05); if (sway) g.rotate(sway); if (flip) g.scale(-1, 1); g.drawImage(im, lx, 0, RL_W[n] >> lv, im.height >> lv, -w / 2, -hh, w, hh); g.restore(); };
+  const flat = (n, x, zz, w, d) => { if (zz < .5 || zz > end) return; const a = proj(x, 0, zz), b = proj(x, 0, zz + d), sw = w * W * .4 * a.k; if (a.x + sw < -W * .15 || a.x - sw > W * 1.15 || a.y - b.y < .8) return; const im = RL[n], [lx, lv] = pick(n, sw, RL_W[n]);
+    g.globalAlpha = rlGrow(zz) * Math.min(1, (zz - .5) / .5); g.drawImage(im, lx, 0, RL_W[n] >> lv, im.height >> lv, a.x - sw / 2, b.y, sw, a.y - b.y); };
   const R = k => rlRnd(i, k), side = R(50) < .5 ? -1 : 1; RL_ROWS[F.season]({ F, t, proj, i, z, R, put, flat, side }); }
 const RL_ROWS = {
   winter({ F, t, proj, i, z, R, put, flat, side }) {

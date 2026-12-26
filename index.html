@@ -710,7 +710,6 @@ function frame(now) {
     // the HTML splash stays at least 1.5 s and until the phone has sent the garden, then a 1.2 s cross-fade
     const fade = GOT ? Math.min(1, Math.max(0, (t - Math.max(1.5, GOT)) / 1.2)) : 0;
     if (fade > 0 && !FLIGHT) draw(now); // the flight covers the garden all the time: drawing it underneath only slowed the TVs down
-    if (fade > 0 && !PC) { g.save(); g.font = "600 14px sans-serif"; g.fillStyle = "rgba(255,255,255,.8)"; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillText(FPS + " fps" + (CACHE_OK ? "" : " ·"), W - 14, H - 12); g.restore(); } // temporary: frame rate check
     const sp = document.getElementById("splash"); if (sp && fade > 0) { sp.style.opacity = String(1 - fade); if (fade >= 1) sp.remove(); }
     if (ROOM || ROOMCLOSE) { const R = ROOMS[(ROOM || ROOMCLOSE).id];
       if (R && R !== "loading") { const k = ROOM ? Math.min(1, (t - ROOM.open) / .6) : 1 - Math.min(1, (t - ROOMCLOSE.t) / .5);
@@ -1406,7 +1405,8 @@ function flightDraw(t) {
     for (let j = 0; j < 16; j++) { const an = j * TAU / 16; g.strokeStyle = ["#FFD54F", "#FF8A65", "#81D4FA", "#B9F6CA"][j % 4]; g.lineWidth = H * .012; g.beginPath();
       g.moveTo(W / 2 + Math.cos(an) * H * (.05 + k * .3), H * .36 + Math.sin(an) * H * (.05 + k * .3)); g.lineTo(W / 2 + Math.cos(an) * H * (.1 + k * .45), H * .36 + Math.sin(an) * H * (.1 + k * .45)); g.stroke(); }
     flText(F.txt.go || "GO!", W / 2, H * .36, H * (.16 + k * .06), "#FFD54F"); g.restore(); }
-  if (F.rolled && (ROLL || F.show) || TV) { g.save(); g.font = `700 ${Math.round(H * .035)}px sans-serif`; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillStyle = "#24415F"; g.fillText(FPS + " fps \u00B7 " + WSHOW + " ms \u00B7 " + H + " \u00B7 " + (F.probe ? "prova L" + rlLite : F.rolled ? "L" + rlLite : "fermo"), W * .985, H * .975); g.restore(); } // trial: frames per second, the slowest frame, the lines drawn, how much was taken away (L0 = nothing)
+  if (F.rolled && ROLL) { // only on the trial page
+    g.save(); g.font = `700 ${Math.round(H * .035)}px sans-serif`; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillStyle = "#24415F"; g.fillText(FPS + " fps \u00B7 " + WSHOW + " ms \u00B7 " + H + " \u00B7 " + (F.probe ? "prova L" + rlLite : F.rolled ? "L" + rlLite : "fermo"), W * .985, H * .975); g.restore(); } // trial: frames per second, the slowest frame, the lines drawn, how much was taken away (L0 = nothing)
   if (F.menu) flMenuDraw(F, t);
   else if (age < 3 && ca < 0 && !F.probe && !(F.auto && F.roll && !F.rolled && F.rollT)) { const n = 3 - Math.floor(age), k = age % 1; g.save(); g.globalAlpha = 1 - k * .6; flText(String(n), W / 2, H * .36, H * (.22 + .1 * (1 - k)), "#fff"); g.restore(); }
   if (F.end) { const a = t - F.end;

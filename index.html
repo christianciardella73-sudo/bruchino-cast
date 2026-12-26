@@ -771,8 +771,8 @@ function flCourse(seed, leg) {
 }
 // ---- an animal per season at the side of the course, over the still painting and over the running landscape alike (Chris's pictures, cut by cast/scorre/chars.py: resting, stretched in mid-jump, gathered; 1/2, 1/4 and 1/8 beside each).
 // w, h = sizes of the three; tall = height at rest in units; hops = jumps per unit run; up = how high (low: a high jump looks like a step onto the flowers further away); by = the clump it hides behind over the running landscape [picture, height]. Only for show: it never hits anybody.
-const FL_WHO = { winter: { n: "hare", by: ["drop0", .42], w: [247, 352, 258], h: [365, 241, 248], tall: 1, hops: .42, up: .09 }, spring: { n: "hedgehog", by: ["fl0", .4], w: [314, 332, 316], h: [284, 262, 263], tall: .66, hops: .6, up: .04 },
-  summer: { n: "fox", by: ["mix", .42], w: [329, 371, 352], h: [345, 280, 264], tall: 1, hops: .42, up: .09 }, autumn: { n: "squirrel", by: ["bush0", .42], w: [272, 354, 355], h: [283, 250, 238], tall: .82, hops: .5, up: .08 } };
+const FL_WHO = { winter: { n: "hare", by: ["bells", .34], w: [247, 352, 258], h: [365, 241, 248], tall: 1, hops: .42, up: .09 }, spring: { n: "hedgehog", by: ["flora0", .4], w: [314, 332, 316], h: [284, 262, 263], tall: .66, hops: .6, up: .04 },
+  summer: { n: "fox", by: ["poppies", .42], w: [329, 371, 352], h: [345, 280, 264], tall: 1, hops: .42, up: .09 }, autumn: { n: "squirrel", by: ["mums", .36], w: [272, 354, 355], h: [283, 250, 238], tall: .82, hops: .5, up: .08 } };
 Object.values(FL_WHO).forEach(A => { A.im = []; [0, 1, 2].forEach(k => { const im = new Image(); im.onload = () => A.im[k] = im; im.src = "img/fl_c_" + A.n + k + ".webp?v=1"; }); });
 /** The same number for the same place and thing: scenery needs no list and starts again together with the course. */
 const rlRnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -789,7 +789,7 @@ function flPalsTo(F, t, proj, z) { while (F.pals.length && F.pals[F.pals.length 
 const FL_WORLDS = 8; /** Played on the phone the screen itself tilts: the edges come at about 17 degrees instead of 25, so it stays easy to see. */
 const flFeel = v => Math.max(-1, Math.min(1, v * (PHONE ? 1.5 : 1)));
 let RLJS = false; const flWorld = i => FL_SEASONS[i % 4];
-function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=17"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
+function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=18"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
 if (PHONE) rollLoad();
 // A TV finds out by itself, at every flight: before the 3-2-1 it draws the busiest stretch of the running course and counts the frames, taking scenery away until it is smooth enough; below ROLL_MIN with the least scenery it plays the still painting.
 const ROLL_MIN = 13;

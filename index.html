@@ -824,12 +824,11 @@ function rollProbe(F, t) { const P = F.probe; F.t0 = t; F.cd = -2; if (F.menu) {
   if (fps >= 45 && rlLite === 1 && !P.down) rlLite = 0; // plenty of room: everything
   F.probe = null; F.cd = -1; F.dist = 0; if (fps < ROLL_MIN) rollMiss(F); }
 /** After a season or a crash: was it playable? The course is not the same in the two worlds, so only here it can change; and only here a TV gets more or fewer lines. With room to spare the scenery comes back, one or two steps. */
-function rollPlan(F) { if (!(F.auto && F.rolled && F.secs >= 5)) return null; const fps = F.sum / F.secs, P = { lite: rlLite, top: rlTop, up: rlUp };
-  if (fps < ROLL_MIN && rlLite >= RL_LEAST) P.stop = true;
-  else if (fps < ROLL_MIN && rlLite === 3) { P.lite = 4; if (rlUp) P.top = 4; }
-  else { const to = Math.max(rlTop, rlLite - (fps >= 40 && rlLite > 2 ? 2 : fps >= [99, 45, 28, 24, 19][rlLite] ? 1 : 0)); if (to < rlLite) { P.lite = to; P.up = true; } }
-  return P; }
-function rollJudge(F, P = rollPlan(F)) { if (P) { if (P.stop) rollStop(F); else { rlLite = P.lite; rlTop = P.top; rlUp = P.up; } } F.secs = F.sum = 0; }
+function rollJudge(F) { if (F.auto && F.rolled && F.secs >= 5) { const fps = F.sum / F.secs;
+    if (fps < ROLL_MIN && rlLite >= RL_LEAST) rollStop(F);
+    else if (fps < ROLL_MIN && rlLite === 3) { rlLite = 4; if (rlUp) rlTop = 4; }
+    else { const to = Math.max(rlTop, rlLite - (fps >= 40 && rlLite > 2 ? 2 : fps >= [99, 45, 28, 24, 19][rlLite] ? 1 : 0)); if (to < rlLite) { rlLite = to; rlUp = true; } } }
+  F.secs = F.sum = 0; }
 const rollHere = s => typeof rlReady === "function" && rlReady(s);
 function flRow(F) { const c = flCourse(F.seed, F.leg); F.obs = F.rolled ? rlAir(c, F.seed * 4 + F.leg, F.season) : c.obs; F.L = c.L; }
 function rollStart(F, now) { rollLoad(); F.roll = true; F.rolled = false; F.rollT = now; }
@@ -887,30 +886,21 @@ function flLegDone(F, t) { F.legsWon++;
   F.stars.push(st); F.score += 100 * st + 50 * F.lives; F.legScore0 = F.score; F.legHits = 0; F.legNectar = 0;
   if (F.leg >= 3) { F.end = t; return; }
   // the leaf is the prize for all four seasons: in between only the arch and the stars
-  F.pause = { t, leaf: false, stars: st, plan: rollPlan(F) }; flCue("leg", F); setTimeout(() => play("heart", .6), 900); }
+  F.pause = { t, leaf: false, stars: st }; flCue("leg", F); setTimeout(() => play("heart", .6), 900); }
 const FL_PORTAL_Y = .34;
-/** One picture of the first moment of the next season as it will be played (running or still), for the portal. It is painted on the real screen, copied and painted over in the same frame: nobody sees it, and it is what this screen can really draw. */
-function flPeek(F, t) { const P = F.pause, season = F.seasons[F.leg + 1]; if (!season || t - P.t > 2.5) return; const rolled = !!F.roll && !(P.plan && P.plan.stop) && rollHere(season);
-  if (P.asked === rolled || (!rolled && !flBgOf(season))) return; P.asked = rolled;
-  const N = Object.assign({}, F, { season, rolled, leg: F.leg + 1, roll: false, pause: null, peek: null, probe: null, crash: null, dist: 0, px: 0, alt: .6, bank: 0, wind: 0, boost: 0, t0: t, last: t }), lite = rolled ? rlLite : 0; flRow(N);
-  try { FLIGHT = N; if (rolled && P.plan) rlLite = P.plan.lite; g.save(); flightDraw(t, true); } finally { g.restore(); FLIGHT = F; if (rolled) rlLite = lite; }
-  const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height; const x = TV ? c.getContext("2d", SOFT) : c.getContext("2d"); x.drawImage(cv, 0, 0);
-  if (!TV) { P.im = c; return; }
-  if (!CACHE_OK || ![.2, .5, .8].some(k => { const d = x.getImageData(c.width * k | 0, c.height * .7 | 0, 1, 1).data; return d[0] + d[1] + d[2] > 30; })) return; // a TV that copies nothing keeps the painting
-  c.toBlob(b => { if (!b) return; const im = new Image(), u = URL.createObjectURL(b); im.onload = () => { P.im = im; URL.revokeObjectURL(u); }; im.src = u; }, "image/jpeg", .92); }
 /** End of a season: a round window opens on the next season's landscape, the butterfly flies in, the window grows to fill the screen. */
-function flPortal(F, a, t) { const nx = F.seasons[F.leg + 1], P = F.pause; if (!nx) return; const bg = P.im || flBgOf(nx);
-  if (P.open == null) { if (a < .2 || (!P.im && a < .9)) return; P.open = a; } // it waits a moment for its picture, not longer
+function flPortal(F, a, t) { const nx = F.seasons[F.leg + 1]; if (!nx) return; const n = "fl_bg_" + nx;
+  if (!FLBG[n]) { FLBG[n] = new Image(); FLBG[n].src = "img/" + n + ".webp"; } const bg = FLBG[n].complete && FLBG[n].naturalWidth ? FLBG[n] : null;
   const cx = W / 2, cy = H * FL_PORTAL_Y, r0 = H * .19, big = Math.hypot(W, H);
-  const o = Math.max(0, Math.min(1, (a - P.open) / .6)), ob = o < 1 ? 1 + 2.2 * (o - 1) ** 3 + 1.2 * (o - 1) ** 2 : 1; // opens with a little overshoot
+  const o = Math.max(0, Math.min(1, (a - .2) / .6)), ob = o < 1 ? 1 + 2.2 * (o - 1) ** 3 + 1.2 * (o - 1) ** 2 : 1; // opens with a little overshoot
   const k = Math.max(0, Math.min(1, (a - 2.5) / 1)), ek = k * k * k; // then swallows the screen
   const r = Math.max(0, r0 * ob * (1 + .03 * Math.sin(t * 4)) * (1 - ek) + big * ek); if (r < 1) return;
   g.save();
   const gl = g.createRadialGradient(cx, cy, r * .9, cx, cy, r * 1.5); gl.addColorStop(0, "rgba(255,236,150,.75)"); gl.addColorStop(1, "rgba(255,236,150,0)");
   g.fillStyle = gl; g.beginPath(); g.arc(cx, cy, r * 1.5, 0, TAU); g.fill();
   g.save(); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.clip();
-  if (bg) { const q = P.im ? 1 : 1.3, bw = W * q, bh = H * q, fx = (W - bw) / 2, fy = P.im ? 0 : (H - bh) / 2 + H * .02, mh = r0 * 2.5 * Math.max(1, H / W), mw = mh * W / H, mx = cx - mw / 2, my = cy - mh * .52; // the whole landscape in miniature, growing to full screen
-    const ei = 1 - (1 - Math.min(1, k / .6)) ** 3; // the picture grows ahead of the window, so its edges never show
+  if (bg) { const bw = W * 1.3, bh = H * 1.3, fx = (W - bw) / 2, fy = (H - bh) / 2 + H * .02, mh = r0 * 2.3, mw = mh * W / H, mx = cx - mw / 2, my = cy - mh * .55; // the whole landscape in miniature, growing to full screen
+    const ei = 1 - (1 - k) ** 3; // the picture grows ahead of the window, so its edges never show
     g.drawImage(bg, mx + (fx - mx) * ei, my + (fy - my) * ei, mw + (bw - mw) * ei, mh + (bh - mh) * ei); }
   else { g.fillStyle = "#BFE6FF"; g.fillRect(0, 0, W, H); }
   g.restore();
@@ -919,8 +909,8 @@ function flPortal(F, a, t) { const nx = F.seasons[F.leg + 1], P = F.pause; if (!
   for (let i = 0; i < 14; i++) { const an = i * TAU / 14 + t * .8, tw = .5 + .5 * Math.sin(t * 6 + i * 1.7), px = cx + Math.cos(an) * r * 1.08, py = cy + Math.sin(an) * r * 1.08;
     g.fillStyle = i % 2 ? "#FFF59D" : "#FFFFFF"; g.globalAlpha = (1 - ek) * (.4 + .6 * tw); g.beginPath(); g.arc(px, py, H * (.004 + .005 * tw), 0, TAU); g.fill(); }
   g.restore(); }
-function flNextLeg(F, t) { const P = F.pause; rollJudge(F, P.plan); F.peek = P.im ? { im: P.im, t } : null; F.px = F.bank = 0; F.alt = .6; F.pause = null; F.leg++; F.season = F.seasons[F.leg]; F.song = F.songs[F.leg]; F.rolled = !!F.roll && rollHere(F.season);  F.rollT = F.roll && !F.rolled ? t : 0; if (F.roll && F.seasons[F.leg + 1] && typeof rlLoad === "function") rlLoad(F.seasons[F.leg + 1]); flRow(F);
-  F.dist = 0; F.nc = 0; F.shield = 0; F.t0 = Math.max(t, P.t + 4); if (TV) flFree(F); if (F.rolled && F.auto && F.missed) rollLook(F); }
+function flNextLeg(F, t) { rollJudge(F); F.pause = null; F.leg++; F.season = F.seasons[F.leg]; F.song = F.songs[F.leg]; F.rolled = !!F.roll && rollHere(F.season);  F.rollT = F.roll && !F.rolled ? t : 0; if (F.roll && F.seasons[F.leg + 1] && typeof rlLoad === "function") rlLoad(F.seasons[F.leg + 1]); flRow(F);
+  F.dist = 0; F.nc = 0; F.shield = 0; F.t0 = t; if (TV) flFree(F); if (F.rolled && F.auto && F.missed) rollLook(F); }
 /** On a TV what was flown over is given back: the running landscapes and the still paintings, but this season and the next. */
 function flFree(F) { const keep = [F.season, F.seasons[F.leg + 1]]; if (typeof rlKeep === "function") rlKeep(...keep); Object.keys(FLBG).forEach(n => { if (!keep.includes(n.slice(6))) { FLBG[n].src = ""; delete FLBG[n]; } }); }
 function flText(t, x, y, size, color, align) { g.font = `800 ${Math.round(size)}px "Google Sans", Roboto, sans-serif`; g.textAlign = align || "center"; g.textBaseline = "middle";
@@ -1225,23 +1215,21 @@ function flMenuDraw(F, t) { const M = F.menu, e = 1 - (1 - Math.min(1, (t - M.t)
   g.fillStyle = "rgba(255,255,255,.25)"; g.beginPath(); g.roundRect(W / 2 - bw / 2, by, bw, cw * .05, cw * .025); g.fill();
   g.fillStyle = "#FFD54F"; g.beginPath(); g.roundRect(W / 2 - bw / 2, by, bw * left, cw * .05, cw * .025); g.fill();
   g.restore(); }
-function flightDraw(t, peek) { // peek: only the world, for the portal's picture
+function flightDraw(t) {
   const F = FLIGHT, dt = Math.min(.05, Math.max(0, t - F.last)); F.last = t;
   if (F.crash && t - F.crash.t >= 1.5) flAfterCrash(F); // the crash is over: back to the start (before reading it below)
   if (F.pause && F.txt.tap && !F.pause.ok) F.pause.t = Math.max(F.pause.t, t - 2.4); // played on the phone: wait for a touch in front of the portal (Samsung locks a game nobody touches)
-  if (F.pause && t - F.pause.t >= 3.5) flNextLeg(F, t); // the window covers everything: the next season runs under its picture, which fades (the countdown starts half a second later)
-  if (F.pause) flPeek(F, t);
+  if (F.pause && t - F.pause.t >= 4) flNextLeg(F, t); // the leaf shown: on to the next season
   if (F.roll && !F.rolled && F.rollT && !F.menu) rollWait(F, t);
   if (F.probe) rollProbe(F, t);
   if (F.menu) { F.t0 = t; if (t - F.menu.act > FL_MENU_IDLE) flMenuPick(F, t); } // the countdown waits for the menu
   const age = t - F.t0, ca = F.crash ? t - F.crash.t : -1, go = age >= 3 && ca < 0 && !F.pause;
   if (go && !F.end) { const v = flSpeed(F); F.dist += v * dt; F.score += v * dt; F.slow -= dt; F.shake -= dt; if (F.dist >= F.L) flLegDone(F, t); }
   F.wind = F.season === "autumn" ? Math.sin(t * .4) * Math.max(0, Math.sin(t * 1.1)) * 1.4 : 0; F.gust += F.wind * dt; // autumn gusts push sideways; gust = how far they have carried the leaves
-  if (!peek) flMusic(F, go && !F.end);
-  const free = !F.pause && !peek && !F.peek, target = !free ? 0 : ((F.tx - .5) * 7.4 + F.wind) * (F.rolled ? RL_SIDE : 1); // into the portal it flies by itself, to the middle: the next season starts from there
-  F.px += (target - F.px) * Math.min(1, dt * 8); F.bank += ((target - F.px) * .35 - F.bank) * Math.min(1, dt * 6);
+  flMusic(F, go && !F.end);
+  const target = (F.tx - .5) * 7.4 * (F.rolled ? RL_SIDE : 1) + F.wind * (F.rolled ? RL_SIDE : 1); F.px += (target - F.px) * Math.min(1, dt * 8); F.bank += ((target - F.px) * .35 - F.bank) * Math.min(1, dt * 6);
   // height: the phone tilted forward = down, back = up (like a plane's stick); the camera rides just behind and above
-  const ta = !free ? .6 : Math.max(.08, Math.min(1.8, .6 + F.ty * 1.2)), a0 = F.alt; F.alt += (ta - F.alt) * Math.min(1, dt * 5); F.vy = (F.alt - a0) / Math.max(dt, .001);
+  const ta = Math.max(.08, Math.min(1.8, .6 + F.ty * 1.2)), a0 = F.alt; F.alt += (ta - F.alt) * Math.min(1, dt * 5); F.vy = (F.alt - a0) / Math.max(dt, .001);
   // the camera follows the butterfly only in part, so on screen it really moves: up to the top half, down to the meadow, to the sides
   const ch = .74 + (F.alt - .6) * (F.rolled ? .3 : .4), cx = F.px * (F.rolled ? .5 : .7), hy = H * .40; // camera height and side; horizon (as in the Canva backgrounds)
   const proj = (x, y, z) => { const k = 1 / Math.max(.25, z); return { x: W / 2 + (x - cx) * W * .4 * k, y: hy + (ch - y) * H * 1.1 * k, k }; };
@@ -1318,15 +1306,12 @@ function flightDraw(t, peek) { // peek: only the world, for the portal's picture
       else if (F.season === "autumn") { const y = ((fy + t * .15) % 1) * H, x = ((fx + t * .08 + F.gust * .12 + 10) % 1) * W; g.globalAlpha = .5; g.save(); g.translate(x, y); g.rotate(t * 2 + k); g.fillStyle = ["#E65100", "#F9A825", "#C62828"][k % 3]; g.beginPath(); g.ellipse(0, 0, H * .012, H * .006, 0, 0, TAU); g.fill(); g.restore(); }
       else { const x = fx * W + Math.sin(t * .7 + k) * W * .03, y = H * (.3 + fy * .6) + Math.cos(t * .9 + k) * H * .03; g.globalAlpha = .5 + .5 * Math.sin(t * 3 + k); g.fillStyle = "#FFF59D"; g.beginPath(); g.arc(x, y, H * .005, 0, TAU); g.fill(); } }
     if (flakes) g.fill(); g.restore(); }
-  if (peek) return;
-  const out = F.peek ? (t - F.peek.t) / .5 : 1; if (out >= 1) F.peek = null; else if (!F.probe) { g.save(); g.globalAlpha = 1 - out; g.drawImage(F.peek.im, 0, 0, W, H); g.restore(); }
   // the butterfly, from behind, low in the middle: leans into the turns, shakes after a hit
   // the ring's boost: 0..1, in fast, out over the last third of a second
   const bk = F.boost > t && !F.end ? Math.max(0, Math.min(1, (F.boost - t) / .35, (t - F.boost + 1.6) / .12)) : 0;
   let me = proj(F.px, F.alt, FL_BZ), bx = Math.max(W * .1, Math.min(W * .9, me.x + F.bank * W * .03)), by = Math.max(H * .11, Math.min(H * .86, me.y)) + Math.sin(t * 2.4) * H * .025 * (1 - bk * .7) - bk * H * .035, flap = Math.sin(F.beat += dt * (9 + bk * 6));
   // end of a season: the butterfly flies into the portal on the next season (see the pause overlay)
   let bsc = 1; if (F.pause) { const k = Math.max(0, Math.min(1, (t - F.pause.t - 1) / 1.3)), e = k * k * (3 - 2 * k); bx += (W / 2 - bx) * e; by += (H * FL_PORTAL_Y - by) * e - Math.sin(k * Math.PI) * H * .08; bsc = 1 - .85 * e; }
-  else if (out < 1) { const e = (1 - out) ** 2; bx += (W / 2 - bx) * e; by += (H * FL_PORTAL_Y - by) * e; bsc = 1 - .85 * e; } // and out of it
   if (bk > 0) { // rushing air: golden-green glow at the edges and streaks flying past the butterfly
     g.save(); const vg = g.createRadialGradient(W / 2, H * .45, H * .35, W / 2, H * .45, W * .7); vg.addColorStop(0, "rgba(185,246,202,0)"); vg.addColorStop(1, `rgba(255,213,79,${.38 * bk})`); g.fillStyle = vg; g.fillRect(0, 0, W, H);
     g.lineCap = "round"; for (let k = 0; k < 14; k++) { const an = k * TAU / 14 + k * .37, ph = (t * 3.2 + k * .29) % 1, r0 = H * (.07 + ph * .5), r1 = r0 + H * (.05 + ph * .12);
@@ -1423,7 +1408,7 @@ function flightDraw(t, peek) { // peek: only the world, for the portal's picture
   if (F.rolled && ROLL) { // only on the trial page
     g.save(); g.font = `700 ${Math.round(H * .035)}px sans-serif`; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillStyle = "#24415F"; g.fillText(FPS + " fps \u00B7 " + WSHOW + " ms \u00B7 " + H + " \u00B7 " + (F.probe ? "prova L" + rlLite : F.rolled ? "L" + rlLite : "fermo"), W * .985, H * .975); g.restore(); } // trial: frames per second, the slowest frame, the lines drawn, how much was taken away (L0 = nothing)
   if (F.menu) flMenuDraw(F, t);
-  else if (age >= 0 && age < 3 && ca < 0 && !F.probe && !(F.auto && F.roll && !F.rolled && F.rollT)) { const n = 3 - Math.floor(age), k = age % 1; g.save(); g.globalAlpha = 1 - k * .6; flText(String(n), W / 2, H * .36, H * (.22 + .1 * (1 - k)), "#fff"); g.restore(); }
+  else if (age < 3 && ca < 0 && !F.probe && !(F.auto && F.roll && !F.rolled && F.rollT)) { const n = 3 - Math.floor(age), k = age % 1; g.save(); g.globalAlpha = 1 - k * .6; flText(String(n), W / 2, H * .36, H * (.22 + .1 * (1 - k)), "#fff"); g.restore(); }
   if (F.end) { const a = t - F.end;
     if (!F.sent) { F.sent = true; if (F.lost) { play("no", .6); flCue("lost", F); } else { flCue("win", F); setTimeout(() => play("heart", .8), 900); } toPhone({ type: "flight_end", nectar: F.nectar, hits: F.hits, won: F.legsWon >= 4 }); F.rec = flRecord(Math.floor(F.score)); if (F.rec.newAll) setTimeout(() => play("chime", 1), 700); }
     g.save(); g.globalAlpha = Math.min(1, a / .6); g.fillStyle = "rgba(20,30,10,.35)"; g.fillRect(0, 0, W, H);

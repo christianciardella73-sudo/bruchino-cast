@@ -14,10 +14,12 @@ const RLS = {
   night: { pre: "n", ver: 3, pics: { sky: 0, ground: 0, flora0: 300, flora1: 300, flora2: 300, shroom: 300, grass: 220, bush: 340 }, hor: 288, base: "#2B7F8E", top: "#0B1650", clouds: [] },
 };
 ["spring", "summer", "autumn", "night"].forEach(s => Object.assign(RLS[s], { tx: 22, tz: 16, pw: 512, ph: 512, n: 4, half: true, see: 34 }));
+/** On the phone the illustrated plants come twice as big (img/fl_hd_<pre>_<name>.webp, with a 1/16 beside them too): right under us they used to be blown up. */
+const RL_HD = PHONE ? { winter: ["bells", "berries", "pond"], spring: ["flora0", "flora1", "puffs"], summer: ["suns", "poppies"], autumn: ["mums"] } : {}; Object.entries(RL_HD).forEach(([s, l]) => l.forEach(n => RLS[s].pics[n] *= 2));
 /** Asks for the pictures of a season (only once); rlReady says when they are all here. */
 function rlLoad(s) { const S = RLS[s]; if (!S || S.im) return; const box = S.im = {}; Object.keys(S.pics).forEach(n => { const im = new Image(); let tries = 0; im.fetchPriority = "high"; im.onload = () => box[n] = im;
   im.onerror = () => { if (++tries < 3) setTimeout(() => im.src = src + "&r=" + tries, 700 * tries); else S.bad = true; }; // a bad moment of the network: asked for again; bad = nobody waits any more
-  const src = "img/fl_" + (n.startsWith("w_") ? n : S.pre + "_" + (n === "ground" && s === "winter" ? "snow" : n)) + ".webp?v=" + (n.startsWith("w_") ? 6 : S.ver); im.src = src; }); } // the browser keeps old pictures: raise ver when they change
+  const src = "img/fl_" + ((RL_HD[s] || []).includes(n) ? "hd_" : "") + (n.startsWith("w_") ? n : S.pre + "_" + (n === "ground" && s === "winter" ? "snow" : n)) + ".webp?v=" + (n.startsWith("w_") ? 6 : S.ver); im.src = src; }); } // the browser keeps old pictures: raise ver when they change
 /** A season flown is about 28 MB of pictures, a lot for a TV: only those named are kept, the others are given back (and asked for again if needed). */
 function rlKeep(...keep) { Object.entries(RLS).forEach(([s, S]) => { if (!S.im || keep.includes(s)) return; Object.values(S.im).forEach(im => { im.onload = im.onerror = null; im.src = ""; }); S.im = null; }); }
 /** How much of a season is here, 0..1. */
@@ -57,7 +59,7 @@ function rlFade(z) { const k = Math.max(0, Math.min(1, (RL_FAR - z) / 20)); retu
 function rlGrow(z) { if (rlLite < 3) return rlFade(z); const k = Math.max(0, Math.min(1, (24 - z) / 12)); return k * k * (3 - 2 * k); }
 /** What grows on one row. put(picture, x, height, distance, mirrored, sway) stands it up; flat(picture, x, distance, width, depth) lays it down. Nothing taller than the grass stands where obstacles do (|x| < 2.8). */
 function rlRow(F, t, proj, i) { const z = i * RL_CELL - F.dist; const end = rlLite > 2 ? 23.5 : RL_FAR - 2.5; if (z < -.9 || z > end + 2.5) return; const S = RLS[rlW(F)], RL = S.im, RL_W = S.pics;
-  const pick = (n, w, max) => { const lv = Math.max(0, Math.min(3, Math.floor(Math.log2(max / w)))); let lx = 0; for (let j = 0; j < lv; j++) lx += (RL_W[n] >> j) + 4; return [lx, lv]; }; // the stored size nearest to the one needed
+  const pick = (n, w, max) => { const lv = Math.max(0, Math.min((RL_HD[rlW(F)] || []).includes(n) ? 4 : 3, Math.floor(Math.log2(max / w)))); let lx = 0; for (let j = 0; j < lv; j++) lx += (RL_W[n] >> j) + 4; return [lx, lv]; }; // the stored size nearest to the one needed
   const late = i < 16 ? [] : null, put = (n, x, h, zz, flip, sway) => { if (zz < .5 || zz > end) return; if (late) late.push([zz, () => stand(n, x, h, zz, flip, sway)]); else stand(n, x, h, zz, flip, sway); };
   const stand = (n, x, h, zz, flip, sway) => { // each thing by its own distance, not by its row's: it fades in and out, never at once
     const im = RL[n], p = proj(x, 0, zz), hh = h * H * 1.1 * p.k, w = hh * RL_W[n] / im.height; if (p.x + w < -W * .15 || p.x - w > W * 1.15) return; const [lx, lv] = pick(n, hh, im.height);
@@ -118,6 +120,25 @@ Object.assign(RL_ROWS, { // beds of glowing flowers on the two sides, higher and
     for (let k = 0; k < 6; k++) if (R(400 + k) < (rlLite ? .35 : .75)) put("grass", (R(410 + k) < .5 ? -1 : 1) * (1.4 + R(414 + k) * 6), .17 + R(420 + k) * .13, z + R(430 + k), R(440 + k) < .5, Math.sin(t * 1.7 + i + k) * .05); } });
 /** Everything painted further away than z (and not drawn yet), far to near: called between one obstacle and the next. */
 let rlAt = 0; function rlTo(F, t, proj, z) { g.save(); const stop = Math.ceil((F.dist + z) / RL_CELL); for (; rlAt >= stop; rlAt--) { flPalsTo(F, t, proj, rlAt * RL_CELL - F.dist); rlRow(F, t, proj, rlAt); } g.restore(); }
+/** Only on a phone that keeps up (RICH): the light of the season. The sun with soft rays, haze where the meadow meets the hills, shadows of clouds running over the ground, and towards the end the hour gets golden.
+ *  sun (where the painting has it): x and height above the horizon (of the screen), how strong, colour; late = the colour of the last part. */
+const RL_SUN = { winter: [.16, .3, .13, "255,250,225", "120,105,215"], spring: [.52, .02, .2, "255,244,190", "255,150,170"], summer: [.535, .055, .3, "255,232,150", "255,140,60"], autumn: [.6, .1, .38, "255,205,120", "225,80,50"], night: [.72, .28, .2, "170,200,255", "120,70,190"] };
+let RLSHADE = null;
+function rlLight(F, t, proj, cx, hy) { const [sx, sy, st, c, late] = RL_SUN[rlW(F)], x = W * sx - cx * W * .028 - Math.sin(F.dist * .03) * W * .05, y = hy - H * sy, r = H * (.62 + .02 * Math.sin(t * .8)), p = F.night ? 0 : Math.max(0, Math.min(1, F.dist / F.L * 1.5 - .5)); g.save();
+  // the shadows of the clouds: far apart, coming towards us with the ground, slowly drifting aside
+  if (rlW(F) !== "night") { if (!RLSHADE) { RLSHADE = document.createElement("canvas"); RLSHADE.width = RLSHADE.height = 128; const q = RLSHADE.getContext("2d"), gr = q.createRadialGradient(64, 64, 8, 64, 64, 64); gr.addColorStop(0, "rgba(25,40,80,.9)"); gr.addColorStop(.55, "rgba(25,40,80,.55)"); gr.addColorStop(1, "rgba(25,40,80,0)"); q.fillStyle = gr; q.fillRect(0, 0, 128, 128); }
+    const D = 44; for (let k = 0; k < 4; k++) { const run = F.dist + k * D / 4 + t * .15, lap = Math.floor(run / D), z = D - run % D, w = 2.6 + rlRnd(lap * 7 + k, 81) * 2, d = 2.4 + rlRnd(lap * 7 + k, 82) * 2; if (z > 32) continue; const a = proj((rlRnd(lap * 7 + k, 83) - .5) * 12 + Math.sin(t * .1 + k), 0, Math.max(.7, z)), b = proj(0, 0, z + d), ww = w * W * .4 * a.k * 1.6;
+      g.globalAlpha = .26 * Math.min(1, (32 - z) / 12) * Math.min(1, z / 2.5); g.drawImage(RLSHADE, a.x - ww / 2, b.y, ww, Math.max(1, (a.y - b.y) * 1.15)); } }
+  g.globalAlpha = 1; const hz = g.createLinearGradient(0, hy - H * .05, 0, hy + H * .09); hz.addColorStop(0, `rgba(${c},0)`); hz.addColorStop(.4, `rgba(${c},.34)`); hz.addColorStop(1, `rgba(${c},0)`); g.fillStyle = hz; g.fillRect(-W * .2, hy - H * .05, W * 1.4, H * .14);
+  if (p) { const q = g.createLinearGradient(0, -H * .1, 0, H * 1.1); q.addColorStop(0, `rgba(${late},${.24 * p})`); q.addColorStop(.42, `rgba(${late},${.1 * p})`); q.addColorStop(1, `rgba(${late},${.16 * p})`); g.fillStyle = q; g.fillRect(-W * .2, -H * .4, W * 1.4, H * 1.8); }
+  g.globalCompositeOperation = "lighter"; const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${c},${st * 1.5})`); q.addColorStop(.18, `rgba(${c},${st * .75})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2);
+  for (let j = 0; j < 6; j++) { const an = Math.PI / 2 - (.5 - sx) * 1.6 + (j - 2.5) * .34 + Math.sin(t * .16 + j * 1.9) * .08, l = H * (.8 + .22 * Math.sin(t * .4 + j * 2.3)), al = (.05 + st * .5) * (.17 + .08 * Math.sin(t * .7 + j * 1.3)); const f = g.createLinearGradient(x, y, x + Math.cos(an) * l, y + Math.sin(an) * l); f.addColorStop(0, `rgba(${c},${al})`); f.addColorStop(1, `rgba(${c},0)`); g.fillStyle = f;
+    for (let k = 1; k < 4; k++) { const e = .022 * k; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(an - e) * l, y + Math.sin(an - e) * l); g.lineTo(x + Math.cos(an + e) * l, y + Math.sin(an + e) * l); g.fill(); } }
+  g.restore(); }
+/** Plants right in front of the lens, out of focus (img/fl_hd_near_<pre>.webp): they slide out at the two lower corners, where there is nothing to dodge. */
+const RLNEAR = {}; function rlFront(F, t, proj) { const S = RLS[F.season]; if (F.night) return; let im = RLNEAR[S.pre]; if (!im) { im = RLNEAR[S.pre] = new Image(); im.src = "img/fl_hd_near_" + S.pre + ".webp"; } if (!im.complete || !im.naturalWidth) return; const C = 1.6; g.save();
+  for (let i = Math.ceil((F.dist + .5) / C); i * C - F.dist < 1.5; i++) { if (rlRnd(i, 91) < .35) continue; const z = i * C - F.dist, sd = i % 2 ? 1 : -1, k = 1 / z, p = proj(0, 0, z), h = H * (.4 + rlRnd(i, 92) * .12) * k * .8, w = h * im.width / im.height, x = W / 2 + sd * W * (.5 + rlRnd(i, 93) * .08) * Math.sqrt(k) * 1.02; g.globalAlpha = Math.min(.95, (1.5 - z) / .35); g.save(); g.translate(x, p.y + h * .2); if (rlRnd(i, 94) < .5) g.scale(-1, 1); g.rotate(Math.sin(t * 1.5 + i) * .03); g.drawImage(im, -w / 2, -h, w, h); g.restore(); }
+  g.restore(); }
 /** What is in the air, in the world and not on the glass, so it comes towards us and passes by: snow, petals, golden dust, small leaves. And a puff from the ground when the butterfly skims it. */
 const RL_AIR = { winter: { n: 26, more: 26, cols: ["#fff"] }, spring: { n: 22, more: 8, cols: ["#FFC2DA", "#FFFFFF", "#FFE9A8"], petal: 1.5 }, summer: { n: 24, more: 12, cols: ["#FFF3A0"], glow: true }, autumn: { n: 12, more: 4, cols: ["#E65100", "#F9A825", "#C62828"], petal: 2 } };
 RL_AIR.night = { n: 22, more: 0, cols: ["#FFE98A", "#B9FFF2"], glow: true };

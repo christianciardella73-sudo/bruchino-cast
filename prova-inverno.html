@@ -25,7 +25,7 @@ function level() { const n = Math.hypot(gx, gy); if (n > 2) { ux = gx / n; uy = 
 function onMotion(e) { const a = e.accelerationIncludingGravity; if (!a || a.x == null) return; const q = IOS ? -1 : 1, k = felt ? .35 : 1; felt++; // iPhones give gravity the other way round
   gx += (a.x * q - gx) * k; gy += (a.y * q - gy) * k; gz += (a.z * q - gz) * k; if (isNaN(ref)) return;
   const tilt = clamp(-(gx * uy - gy * ux) / 4.5), pitch = clamp((angle() - ref) / -25);
-  try { game.contentWindow.onMsg({ type: "steer", x: tilt, y: pitch }); /* as the app does: pcSteer takes a trembling hand for the arrow keys and opened the hidden menus */ } catch (err) {} }
+  try { game.contentWindow.onMsg({ type: "steer", x: tilt, y: pitch }); /* as the app does */ } catch (err) {} }
 function feel() { try { const D = window.DeviceMotionEvent, on = () => { removeEventListener("devicemotion", onMotion); addEventListener("devicemotion", onMotion); };
   on(); if (D && D.requestPermission) D.requestPermission().then(on).catch(() => {}); } catch (e) {} }
 // a phone held upright: the page turns itself, the game inside is always wide

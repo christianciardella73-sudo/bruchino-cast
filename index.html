@@ -555,9 +555,10 @@ function eggTint(im, col) { if (!CACHE_OK || col == null) return im; const k = "
   const c = document.createElement("canvas"); c.width = Math.round(im.width * .5); c.height = Math.round(im.height * .5); const x = c.getContext("2d", SOFT);
   x.drawImage(im, 0, 0, c.width, c.height); x.globalCompositeOperation = "multiply"; x.fillStyle = hex(col); x.fillRect(0, 0, c.width, c.height);
   x.globalCompositeOperation = "destination-in"; x.drawImage(im, 0, 0, c.width, c.height); asImage(c, i => EGGT[k] = i); return im; }
-// the egg's pattern (0 dots, 1 stripes, 2 zigzag, 3 stars) inside its oval, as in drawEgg() (m = the app's size unit)
+// the egg's pattern (0 dots, 1 stripes, 2 zigzag, 3 stars) inside the illustrated shell, as in drawEgg() (m = the app's size unit)
+const SHELL = [[.015, .024], [.03, .097], [.045, .134], [.079, .198], [.149, .279], [.25, .36], [.349, .417], [.448, .456], [.55, .475], [.649, .475], [.75, .443], [.8, .41], [.849, .365], [.899, .3], [.948, .199], [.97, .12], [.98, .052]]; // height, half width (SHELL in PetArt.kt)
 function eggPattern(x0, y0, w, h, m, kind, spot) {
-  g.save(); g.beginPath(); g.ellipse(x0 + w / 2, y0 + h / 2, w / 2, h / 2, 0, 0, TAU); g.clip(); g.fillStyle = spot; g.strokeStyle = spot;
+  g.save(); g.beginPath(); SHELL.forEach(([y, d]) => g.lineTo(x0 + w * (.5 + d), y0 + h * y)); for (let i = SHELL.length; i--;) g.lineTo(x0 + w * (.5 - SHELL[i][1]), y0 + h * SHELL[i][0]); g.closePath(); g.clip(); g.fillStyle = spot; g.strokeStyle = spot;
   if (kind === 0) [[.3, .3], [.66, .42], [.4, .62], [.72, .74], [.24, .52], [.55, .18]].forEach(([a, b], i) => { g.beginPath(); g.arc(x0 + w * a, y0 + h * b, m * (.03 + .012 * (i % 2)), 0, TAU); g.fill(); });
   else if (kind === 1) { g.globalAlpha *= .8; for (let k = 0; k < 3; k++) g.fillRect(x0, y0 + h * (.28 + k * .2), w, h * .07); }
   else if (kind === 2) { g.lineWidth = m * .022; g.beginPath(); g.moveTo(x0, y0 + h * .5); for (let k = 0; k <= 8; k++) g.lineTo(x0 + w * k / 8, y0 + h * (k % 2 === 0 ? .45 : .57)); g.stroke();

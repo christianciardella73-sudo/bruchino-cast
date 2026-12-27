@@ -908,7 +908,8 @@ function flCover(F, t) { const C = F.cover; C.from = C.from || t; const bg = flB
   let z = H * (name.length < 3 ? .4 : .25); g.font = font(z); g.textAlign = "left"; g.textBaseline = "middle"; const gap = .03, wide = g.measureText(name).width + z * gap * (name.length - 1);
   if (wide > W * .82) { z *= W * .82 / wide; g.font = font(z); }
   const ls = [...name], ws = ls.map(c => g.measureText(c).width), x0 = (W - ws.reduce((p, q) => p + q, 0) - z * gap * (ls.length - 1)) / 2, y = H * .42;
-  const hit = a < .62 ? 0 : .13 * Math.exp(-(a - .62) * 7); g.translate(W / 2, y); g.scale(1 + hit, 1 + hit); g.translate(-W / 2, 0); g.globalAlpha = 1; // the name is complete at the big chord of the sound (0.62 s) and swells with it g.lineJoin = "round"; const fill = g.createLinearGradient(0, -z * .4, 0, z * .4); fill.addColorStop(.15, c1); fill.addColorStop(.9, c2);
+  const hit = a < .62 ? 0 : .13 * Math.exp(-(a - .62) * 7); g.translate(W / 2, y); g.scale(1 + hit, 1 + hit); g.translate(-W / 2, 0); g.globalAlpha = 1; g.lineJoin = "round"; const fill = g.createLinearGradient(0, -z * .4, 0, z * .4); fill.addColorStop(.15, c1); fill.addColorStop(.9, c2);
+  // the name is complete at the big chord of the sound (0.62 s) and swells with it
   // the letters drop in one after the other with a bounce, and pop away as the painting fades (never see-through: the outlines overlap); all the outlines first, so no letter is covered by its neighbour's
   for (let pass = 0; pass < 2; pass++) { let x = x0; ls.forEach((c, i) => { const u = Math.max(0, Math.min(1, (a - .03 - i * .33 / ls.length) / .32)), xx = x; x += ws[i] + z * gap; if (!u || c === " ") return;
     const v = Math.max(0, Math.min(1, out * 1.6 - i * .6 / ls.length)), e = 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2, k = (.1 + .9 * e) * (1 + .5 * v - 1.5 * v * v); if (k <= .02) return; g.save(); g.translate(xx + ws[i] / 2, -(1 - e) * z * .7 + Math.sin(a * 3 + i * .7) * z * .015); g.scale(k, k);

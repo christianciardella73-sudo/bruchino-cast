@@ -1094,7 +1094,7 @@ function rideStep(F, t, dt) { const T = F.warp, A = RIDE[T.ride], a = t - T.t, e
   if (RICH) ridePuffs(T, y0, v, dt);
   while (T.next < T.line.length && T.line[T.next].z - T.d <= T.x + RIDE_NOSE) { const q = T.line[T.next++], ok = Math.abs(q.y - T.y) < (q.treat ? RIDE_BITE : RIDE_NEAR);
     if (q.treat) { if (ok) { ridePuff(T, 16, .5, 1); q.hit = true; T.food = (T.food || 0) + 1; T.pts += 25; T.trick = t; T.fx.push(t); F.bump = t; play("ride_" + FL_WHO[T.ride].n, .7); T.pop = { t, x: T.mx, y: T.my }; } }
-    else if (ok) { ridePuff(T, 4, .3, 2); warpTake(F, q, RIDE_RATE); } else warpMiss(T, q.arc); }
+    else if (ok) { q.hit = true; ridePuff(T, 4, .3, 2); warpTake(F, q, RIDE_RATE); } else warpMiss(T, q.arc); }
   if (!T.bye && T.next >= T.line.length && T.d > end + 1.6) { T.bye = t; T.wave = t + .5; if (T.got === RIDE_N) { T.trick = t + .35; T.wave = t + 1.15; play("giggle", .7); } } // all the honey: a somersault first
   if (T.bye && !T.said && t > T.wave) { T.said = true; play("ride_" + FL_WHO[T.ride].n, .8); }
   if (T.bye && t - T.wave > RIDE_BYE) warpOut(F, T.got === RIDE_N); }
@@ -1122,8 +1122,8 @@ function rideDraw(F, t, proj) { const T = F.warp, P = ridePics(T.ride), A = RIDE
   // where the animal is, how it leans
   const wv = T.wave ? ease((t - T.wave) / .35) : 0, up = T.y, hop = T.step * .42 % 1, low = up < .07, bob = T.ride === "summer" ? Math.sin(t * 3) * H * .012 : low && T.ride !== "spring" && !T.bye ? Math.abs(Math.sin(hop * Math.PI)) * H * .035 : T.bye ? Math.abs(Math.sin((t - T.bye) * 7)) * H * .05 * Math.max(0, 1 - (t - T.bye) / 1.3) : 0;
   const cx = W * .3 + (T.x || 0) * U, foot = yOf(up) + H * .012 - bob, tr = T.trick && t >= T.trick ? Math.min(1, (t - T.trick) / .75) : 1, spin = tr < 1 ? tr * tr * (3 - 2 * tr) * TAU : 0; // a somersault for the food it loves
-  // the honey; the food in a glow
-  for (let i = T.line.length - 1; i >= T.next; i--) { const q = T.line[i], d = q.z - T.d; if (W * .3 + d * U > W * 1.1) continue; const x = W * .3 + d * U, y = yOf(q.y) - H * .1, h = q.treat ? H * .115 : H * .07, im = q.treat ? P.treat : SPR.fl_nectar; if (!im) continue;
+  // the honey; the food in a glow. What was missed stays where it is and goes by
+  for (let i = T.line.length - 1; i >= 0; i--) { const q = T.line[i], d = q.z - T.d; if (q.hit || W * .3 + d * U > W * 1.1) continue; if (W * .3 + d * U < -W * .15) break; const x = W * .3 + d * U, y = yOf(q.y) - H * .1, h = q.treat ? H * .115 : H * .07, im = q.treat ? P.treat : SPR.fl_nectar; if (!im) continue;
     if (nightLight()) { const r = h * (q.treat ? 1.15 + .1 * Math.sin(t * 5) : .85); g.drawImage(NIGHTLIGHT, x - r, y - r, r * 2, r * 2); } const w = h * im.width / im.height; g.save(); g.translate(x, y + (q.treat ? Math.sin(t * 4) * h * .06 : 0)); if (q.treat) g.rotate(Math.sin(t * 3) * .12); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore(); }
   g.globalAlpha = .26 * (1 - up * .75); g.fillStyle = "#1B2450"; g.beginPath(); g.ellipse(cx, gy + H * .012, H * .12 * (1 - up * .4), H * .013, 0, 0, TAU); g.fill(); g.globalAlpha = 1;
   let im, sw = 0, sh = 0, h; const tall = H * .24 * who.tall ** .5, k = up > .07 ? (T.vy > -.25 ? 1 : 2) : T.bye ? 0 : hop < .5 ? 1 : 2; // sits and says goodbye; stretched going up, gathered coming down

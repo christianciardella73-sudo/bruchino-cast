@@ -116,9 +116,9 @@ function rlAirborne(F, t, proj, cx) { const A = RL_AIR[rlW(F)], n = Math.round((
   if (!rlLite && F.alt < .4 && F.dist > 1 && !F.crash) { const s = 1 - F.alt / .4, b = proj(F.px, 0, FL_BZ); g.beginPath(); g.globalAlpha = .75 * s;
     for (let k = 0; k < 12; k++) { const a = (t * 1.6 + k / 12) % 1, d = k % 2 ? 1 : -1, r = H * .011 * (1 - a) * (1 + (k % 3) * .4); g.moveTo(b.x + d * H * (.03 + a * .13) + r, 0); g.arc(b.x + d * H * (.03 + a * (.08 + (k % 4) * .03)), b.y - Math.sin(a * Math.PI) * H * (.03 + (k % 3) * .015) + a * H * .05, r, 0, TAU); } g.fill(); }
   g.restore(); }
-/** Up high it was empty: some of the same obstacles move up there (branches, birds) and a few more join, so flying over everything no longer works. */
+/** Up high it was empty: some of the same obstacles move up there (whoever flies in that season) and a few more join, so flying over everything no longer works. */
 function rlAir(c, seed, ss) { const r = rng(seed * 31 + 7), obs = [], rows = {};
-  const air = (x, z) => r() < .6 ? { k: "branch", x, z, lift: .5 + r() * .45 } : { k: "mover", m: r() < .55 || ss === "winter" ? "bird" : ss === "autumn" ? "leaf" : "bee", x, y: 1.05 + r() * .7, z, amp: .5 + r() * .9, f: .8 + r() * .8, ph: r() * 6 };
+  const air = (x, z) => flFlyer(ss, r, x, 1 + r() * .75, z);
   for (const o of c.obs) { const p = o.z / c.L, low = FLK[o.k], row = Math.round(o.z / 3);
     if (low && p > .06 && r() < .12) obs.push(air(o.x, o.z)); else obs.push(o);
     if (low && p > .12 && p < .93 && !rows[row]) { rows[row] = 1; if (r() < .95) obs.push(air(FL_LANES[Math.floor(r() * 7)] * .95, o.z + .8)); } }

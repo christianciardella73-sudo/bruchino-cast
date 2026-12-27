@@ -736,9 +736,9 @@ function frame(now) {
 // the horizon and grow as they come. Same course for everyone today (seed = day), denser towards the end; a hit never
 // ends the flight: the butterfly slows down and shakes. At the end the flower arch, then the leaf trophy (or the finish).
 let FLIGHT = null, CCTX = null, GLOW = null; // GLOW: today's flight butterfly in the garden {i, gold}
-["fl_nectar", "fl_leaf", "fl_arch", "fl_log", "fl_mushroom", "fl_rock", "fl_grass", "fl_bfly", "fl_life", "fl_shield",
-  "fl_ring_spring", "fl_ring_summer", "fl_ring_autumn", "fl_ring_winter", "fl_mv_bird_u", "fl_mv_bird_d", "fl_mv_bee_u", "fl_mv_bee_d", "fl_mv_leaf", "fl_mv_snowball"].concat([1, 2, 3, 4, 5].flatMap(n => ["fl_pilot" + n + "a", "fl_pilot" + n + "b"]), Array.from({ length: 19 }, (_, i) => "fl_b_" + i),
-  ...["summer", "autumn", "winter"].map(ss => ["log", "mushroom", "rock", "special"].map(k => "fl_" + k + "_" + ss)), ["spring", "summer", "autumn", "winter"].flatMap(ss => ["fl_gate_" + ss, "fl_net_" + ss]), ["fl_gate_night"])
+["fl_nectar", "fl_leaf", "fl_arch", "fl_log", "fl_web", "fl_mushroom", "fl_rock", "fl_grass", "fl_bfly", "fl_life", "fl_shield",
+  "fl_ring_spring", "fl_ring_summer", "fl_ring_autumn", "fl_ring_winter", "fl_mv_bird_u", "fl_mv_bird_d", "fl_mv_bee_u", "fl_mv_bee_d", "fl_mv_leaf", "fl_mv_snowball", "fl_mv_dragonfly_u", "fl_mv_dragonfly_d", "fl_mv_ladybug_u", "fl_mv_ladybug_d", "fl_mv_flake", "fl_mv_puff"].concat([1, 2, 3, 4, 5].flatMap(n => ["fl_pilot" + n + "a", "fl_pilot" + n + "b"]), Array.from({ length: 19 }, (_, i) => "fl_b_" + i),
+  ...["summer", "autumn", "winter"].map(ss => ["log", "web", "mushroom", "rock", "special"].map(k => "fl_" + k + "_" + ss)))
   .forEach(n => { const im = new Image(); im.onload = () => SPR[n] = im; im.src = "img/" + n + ".webp"; });
 /** The obstacle picture for the season of this leg (snowman in winter, pumpkin in autumn…), else the spring one. */
 function flSpr(k, ss) { return SPR["fl_" + k + "_" + ss] || SPR["fl_" + (k === "special" ? "grass" : k)]; }
@@ -746,25 +746,21 @@ const FLBG = {}; function flBg() { if (FLIGHT && FLIGHT.night) return SPR.fl_bg_
 function toPhone(m) { try { window.BruchinoPc && window.BruchinoPc.post(JSON.stringify(m)); } catch (e) {} try { CCTX && CCTX.getSenders().forEach(s => CCTX.sendCustomMessage(NS, s.id, m)); } catch (e) {} }
 // obstacle kinds: sprite, half width, bottom and top (world units; the butterfly flies between .1 and 1): low ones can be
 // jumped over, the branch hangs high (pass under it), the web is tall (go round it)
-const FLK = { log: ["fl_log", .42, 0, .36], branch: ["gate", .47, .55, .88], web: ["net", .38, .15, .57], mushroom: ["fl_mushroom", .30, 0, .5], rock: ["fl_rock", .32, 0, .34], special: ["fl_grass", .32, 0, .52] }; // special: tall grass, sunflower, pumpkin, snowman by season
-/** What hangs in the air is held up by something: a branch rests on two little trees, a web is tied to two stems. One picture each (cast/scorre/things.py): its top and its foot (pixels of each here) keep their shape, the legs between them reach the ground from any height. We fly under it, over it or around it, not through the legs. */
-const FL_GATE = { gate_spring: [170, 66], gate_summer: [211, 66], gate_autumn: [152, 66], gate_winter: [145, 66], gate_night: [113, 66], net_spring: [285, 66], net_summer: [299, 66], net_autumn: [315, 66], net_winter: [351, 66] }, FL_LEG = .47;
-function flStands(im, m, x, z, lo, kind, proj) { const a = proj(x, lo, z), b = proj(x, 0, z), s = (kind === "net" ? 1.05 : 1.25) * W * .4 * a.k / im.width, w = im.width * s, top = m[0] * s, foot = m[1] * s;
-  if (b.y - foot > a.y) g.drawImage(im, 0, m[0], im.width, im.height - m[0] - m[1], a.x - w / 2, a.y - .6, w, b.y - foot - a.y + 1.2); g.drawImage(im, 0, im.height - m[1], im.width, m[1], a.x - w / 2, b.y - foot, w, foot); g.drawImage(im, 0, 0, im.width, m[0], a.x - w / 2, a.y - top, w, top); }
-/** Does it touch the butterfly there? */
-function flTouch(o, x, y) { const K = FLK[o.k], up = o.lift || 0, d = Math.abs(o.x - x), lo = K[2] + up; return d < K[1] + .1 && y > (up || K[2] > .2 ? lo : 0) - .06 && y < K[3] + up + .06 || K[2] > 0 && y < lo && Math.abs(d - FL_LEG) < .045; }
+const FLK = { log: ["fl_log", .42, 0, .36], web: ["fl_web", .34, 0, .8], mushroom: ["fl_mushroom", .30, 0, .5], rock: ["fl_rock", .32, 0, .34], special: ["fl_grass", .32, 0, .52] }; // special: tall grass, sunflower, pumpkin, snowman by season
+/** Everything that has no wings stands on the ground. Up in the air there is only who can fly, or what the wind carries, by season. */
+const FL_FLY = { spring: ["bird", "bee", "ladybug", "puff"], summer: ["dragonfly", "bee", "bird", "ladybug", "dragonfly"], autumn: ["leaf", "bird", "leaf", "ladybug"], winter: ["bird", "flake", "flake"], night: ["owl", "puff"] };
+function flFlyer(ss, r, x, y, z) { return { k: "mover", m: FL_FLY[ss][Math.floor(r() * FL_FLY[ss].length)], x, y, z, amp: .3 + r() * .8, f: .8 + r() * .8, ph: r() * 6 }; }
 const FL_BZ = 1.3, FL_V = 7, FL_TIME = 45, FL_SEASONS = ["spring", "summer", "autumn", "winter"], FL_FAR = 16, FL_LANES = [-3, -2, -1, 0, 1, 2, 3]; // speed (units/s), seconds, how far we see
 /** One leg of the flight: easy at first, harder and harder; the last stretch before the arch is the thrill. Same for everyone today. */
 const FL_SEASONS_OF = {}; // which season each leg is (filled at the start: the moving obstacles depend on it)
 function flCourse(seed, leg) {
-  const r = rng(seed * 4 + leg + 1), L = Math.round(FL_V * FL_TIME * 1.05), obs = [], kinds = Object.keys(FLK); let z = 24;
+  const r = rng(seed * 4 + leg + 1), L = Math.round(FL_V * FL_TIME * 1.05), obs = [], kinds = [...Object.keys(FLK), "fly"]; let z = 24;
   const lifeAt = .35 + r() * .3; let lifeDone = false; // one extra-life butterfly per leg (taken at most once per race)
   const goldAt = .2 + r() * .6; let goldDone = false; const ss = FL_SEASONS_OF[seed * 4 + leg] || "spring";
   while (z < L - 10) { const p = z / L, last = p > .88, tunnel = p > .93; // the tunnel: rows with a single gap just before the arch
     const n = tunnel ? 5 : last ? 2 + (r() < .6 ? 1 : 0) : p < .2 ? 1 : p < .45 ? 1 + (r() < .5 ? 1 : 0) : p < .7 ? 2 + (r() < .3 ? 1 : 0) : 2 + (r() < .6 ? 1 : 0); // the tunnel leaves two gaps
     const lanes = FL_LANES.slice().sort(() => r() - .5).slice(0, n);
-    lanes.forEach(x => { const k = kinds[Math.floor(r() * kinds.length)]; // spread wide and at different heights: branches and webs can hang low or high
-      obs.push({ k, x: x + (r() - .5) * .7, z: z + r() * 1.2, lift: k === "branch" ? r() * .6 : k === "web" && r() < .4 ? .5 + r() * .4 : 0 }); });
+    lanes.forEach(x => { const k = kinds[Math.floor(r() * kinds.length)], X = x + (r() - .5) * .7, Z = z + r() * 1.2; obs.push(k === "fly" ? flFlyer(ss, r, X, .7 + r() * .7, Z) : { k, x: X, z: Z }); });
     const free = FL_LANES.filter(x => !lanes.includes(x));
     // a moving obstacle now and then (bird; snowball / leaf / bee by season), a ring of flowers to fly through, one golden drop
     if (!tunnel && p > .15 && r() < .22 + p * .2) obs.push({ k: "mover", m: r() < .35 ? "bird" : { winter: "snowball", autumn: "leaf", summer: "bee", spring: "bee" }[ss],
@@ -804,7 +800,7 @@ function flPalsTo(F, t, proj, z) { while (F.pals.length && F.pals[F.pals.length 
 const FL_WORLDS = 8; /** Played on the phone the screen itself tilts: the edges come at about 17 degrees instead of 25, so it stays easy to see. */
 const flFeel = v => Math.max(-1, Math.min(1, v * (PHONE ? 1.5 : 1)));
 let RLJS = false; const flWorld = i => FL_SEASONS[i % 4];
-function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=22"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
+function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=23"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
 if (PHONE) rollLoad();
 // A TV finds out by itself, at every flight: before the 3-2-1 it draws the busiest stretch of the running course and counts the frames, taking scenery away until it is smooth enough; below ROLL_MIN with the least scenery it plays the still painting.
 const ROLL_MIN = 13;
@@ -1037,12 +1033,12 @@ function warpHud(F, t, bx, by, x1, y1) { const T = F.warp, G = F.gain;
   if (G.all) flText(WARP_WIN[flLang(F)], W / 2, H * .3, H * .13 * big, "#FFD54F"); flText("+" + G.pts, W / 2, H * (G.all ? .44 : .34), H * .1 * big, "#FFF59D"); g.restore(); }
 // ---- the marble of the night: one in the whole race. It takes the butterfly to a garden of its own, painted for it (fl_bg_night): 20 s, obstacles of the night (fl_<kind>_night, the owl), shining honey everywhere, worth three times.
 // Whoever bumps into something loses no life, but is thrown back into the day. It is flown by the same code as a season: the course is put aside in F.night and taken back at the end. Without its pictures the marble is not on the course.
-const NIGHT_L = 140, NIGHT_KINDS = ["mushroom", "lantern", "bough", "rock"];
-[["lantern", ["fl_rock", .2, 0, .95]], ["bough", ["gate", .47, .6, .92]]].forEach(([k, value]) => Object.defineProperty(FLK, k, { value })); // not listed among the keys: the courses of the seasons are drawn from those
+const NIGHT_L = 140, NIGHT_KINDS = ["mushroom", "lantern", "fly", "rock"];
+[["lantern", ["fl_rock", .2, 0, .95]]].forEach(([k, value]) => Object.defineProperty(FLK, k, { value })); // not listed among the keys: the courses of the seasons are drawn from those
 ["fl_night_ball", "fl_mushroom_night", "fl_lantern_night", "fl_rock_night", "fl_mv_owl_u", "fl_mv_owl_d", "fl_bg_night"].forEach(n => { const im = new Image(); im.onload = () => SPR[n] = im; im.src = "img/" + n + ".webp"; });
 const nightHere = () => SPR.fl_night_ball && SPR.fl_bg_night, nightLeg = seed => ROLL ? 0 : Math.floor(rng(seed + 71)() * 3);
 function nightCourse(F) { const r = rng(F.seed + 3301), obs = []; let z = 22; const clear = (x, zz) => obs.every(o => o.k === "nectar" || Math.abs(o.z - zz) > 1.6 || Math.abs(o.x - x) > (o.k === "mover" ? o.amp + .8 : .9));
-  while (z < NIGHT_L - 12) { const p = z / NIGHT_L; FL_LANES.slice().sort(() => r() - .5).slice(0, 1 + (r() < .3 + p * .7 ? 1 : 0)).forEach(x => { const k = NIGHT_KINDS[Math.floor(r() * 4)]; obs.push({ k, x: x + (r() - .5) * .6, z: z + r(), lift: k === "bough" ? r() * .55 - .1 : 0 }); });
+  while (z < NIGHT_L - 12) { const p = z / NIGHT_L; FL_LANES.slice().sort(() => r() - .5).slice(0, 1 + (r() < .3 + p * .7 ? 1 : 0)).forEach(x => { const k = NIGHT_KINDS[Math.floor(r() * 4)]; const X = x + (r() - .5) * .6, Z = z + r(); obs.push(k === "fly" ? flFlyer("night", r, X, .75 + r() * .6, Z) : { k, x: X, z: Z }); });
     if (r() < .3) obs.push({ k: "mover", m: "owl", x: (r() - .5) * 3, y: .6 + r() * .7, z: z + 4, amp: 1.2 + r(), f: .7 + r() * .5, ph: r() * 6 }); z += 9 - p * 2 + r() * 2; }
   let x = 0; for (z = 14; z < NIGHT_L - 5; z += 5) { x = Math.max(-2.4, Math.min(2.4, x + (r() - .5) * 3)); const y = .35 + r() * .8; for (let i = 0; i < 3; i++) { const zz = z + i * 1.3; if (clear(x, zz)) obs.push({ k: "nectar", x, y: y + (i === 1 ? .1 : 0), z: zz, night: true }); } } return obs; }
 /** The course of the season is put aside. The garden runs towards us where the seasons do (scorre.js), else it is the still painting, quite still: never half and half. */
@@ -1424,9 +1420,9 @@ function flightDraw(t) {
     else if (o.k === "portal") { if (!o.hit) warpGate(proj(o.x, o.y, z), t); }
     else if (o.k === "mover") { if (!o.broke) { const mp = flMover(o, t), p = proj(mp.x, mp.y, z), s = H * .22 * p.k; g.save(); g.translate(p.x, p.y);
       // illustrated: bird and bee flap with two frames (wings up / down), the leaf sways, the snowball rolls
-      const mi = o.m === "bird" ? SPR[Math.sin(t * 14) > 0 ? "fl_mv_bird_u" : "fl_mv_bird_d"] : o.m === "owl" ? SPR[Math.sin(t * 9) > 0 ? "fl_mv_owl_u" : "fl_mv_owl_d"] : o.m === "bee" ? SPR[Math.sin(t * 25) > 0 ? "fl_mv_bee_u" : "fl_mv_bee_d"] : SPR["fl_mv_" + o.m];
-      if (mi) { const mh = s * (o.m === "owl" ? 2.4 : o.m === "bird" ? 2 : o.m === "bee" ? 1.6 : 1.5), mw = mh * mi.width / mi.height;
-        if (o.m === "leaf") g.rotate(Math.sin(t * 3 + o.ph) * .8); else if (o.m === "snowball") g.rotate(t * 4); else g.rotate(Math.sin(t * 5 + (o.ph || 0)) * .12);
+      const mi = o.m === "bird" ? SPR[Math.sin(t * 14) > 0 ? "fl_mv_bird_u" : "fl_mv_bird_d"] : o.m === "owl" ? SPR[Math.sin(t * 9) > 0 ? "fl_mv_owl_u" : "fl_mv_owl_d"] : o.m === "bee" || o.m === "dragonfly" || o.m === "ladybug" ? SPR["fl_mv_" + o.m + (Math.sin(t * 25) > 0 ? "_u" : "_d")] : SPR["fl_mv_" + o.m];
+      if (mi) { const mh = s * (o.m === "owl" ? 2.4 : o.m === "bird" ? 2 : o.m === "dragonfly" ? 2.1 : o.m === "flake" || o.m === "puff" ? 1.8 : o.m === "bee" || o.m === "ladybug" ? 1.6 : 1.5), mw = mh * mi.width / mi.height;
+        if (o.m === "leaf") g.rotate(Math.sin(t * 3 + o.ph) * .8); else if (o.m === "snowball") g.rotate(t * 4); else if (o.m === "flake") g.rotate(t * .9 + o.ph); else g.rotate(Math.sin(t * 5 + (o.ph || 0)) * .12);
         g.drawImage(mi, -mw / 2, -mh / 2, mw, mh); }
       else if (o.m === "bird") { const fl = Math.sin(t * 14) * .5; g.fillStyle = "#6D4C41"; g.beginPath(); g.ellipse(0, 0, s * .32, s * .16, 0, 0, TAU); g.fill();
         g.strokeStyle = "#4E342E"; g.lineWidth = s * .09; g.lineCap = "round"; g.beginPath(); g.moveTo(-s * .55, -s * .3 * fl); g.quadraticCurveTo(-s * .25, -s * .35, 0, 0); g.quadraticCurveTo(s * .25, -s * .35, s * .55, -s * .3 * fl); g.stroke();
@@ -1438,11 +1434,9 @@ function flightDraw(t) {
         g.fillStyle = "#FFC107"; g.beginPath(); g.ellipse(0, 0, s * .3, s * .2, 0, 0, TAU); g.fill(); g.fillStyle = "#212121"; for (let k = -1; k <= 1; k++) g.fillRect(k * s * .12 - s * .03, -s * .19, s * .06, s * .38); }
       g.restore(); } }
     else if (o.broke) { /* broken by the shield: shown as flying pieces only */ }
-    else { const K = FLK[o.k], ss = F.night ? "night" : F.season, kind = K[0], m = FL_GATE[kind + "_" + ss], lo = K[2] + (o.lift || 0), gr = proj(o.x, 0, z), r = K[1] * W * .4 * gr.k;
-      // contact shadows on the ground: one under what lies there, one at each foot
-      g.save(); g.globalAlpha *= .3; g.fillStyle = "#1B2A10"; g.beginPath(); if (m) for (const sd of [-1, 1]) { const x = gr.x + sd * FL_LEG * W * .4 * gr.k; g.moveTo(x + r * .3, gr.y - r * .03); g.ellipse(x, gr.y - r * .03, r * .3, r * .07, 0, 0, TAU); } else g.ellipse(gr.x, gr.y - r * .17, r * 1.15, r * .22, 0, 0, TAU); g.fill(); g.restore();
-      const im = m ? SPR["fl_" + kind + "_" + ss] : flSpr(o.k, ss); if (im && m) flStands(im, m, o.x, z, lo, kind, proj);
-      else if (im) { const b0 = proj(o.x, lo, z), h = b0.y - proj(o.x, K[3] + (o.lift || 0), z).y, w = h * im.width / im.height; g.save(); g.translate(b0.x, b0.y); if (o.k === "special") g.rotate(Math.sin(t * 2 + o.x * 3) * .04); g.drawImage(im, -w / 2, -h, w, h); g.restore(); } }
+    else { const K = FLK[o.k], im = flSpr(o.k, F.night ? "night" : F.season), b = proj(o.x, 0, z), h = b.y - proj(o.x, K[3], z).y, r = K[1] * W * .4 * b.k;
+      g.save(); g.globalAlpha *= .3; g.fillStyle = "#1B2A10"; g.beginPath(); if (o.k === "web") for (const sd of [-1, 1]) { g.moveTo(b.x + sd * r + r * .3, b.y - r * .05); g.ellipse(b.x + sd * r, b.y - r * .05, r * .3, r * .08, 0, 0, TAU); } else g.ellipse(b.x, b.y - r * .17, r * 1.15, r * .22, 0, 0, TAU); g.fill(); g.restore(); // the shadow where it touches the ground
+      if (im) { const w = h * im.width / im.height; g.save(); g.translate(b.x, b.y); if (o.k === "special") g.rotate(Math.sin(t * 2 + o.x * 3) * .04); g.drawImage(im, -w / 2, -h, w, h); g.restore(); } }
     g.restore();
     // collision when it reaches the butterfly: beside it, and at its height
     if (z < FL_BZ + .3 && z > FL_BZ - .3 && !o.hit && !F.probe) {
@@ -1450,7 +1444,7 @@ function flightDraw(t) {
       else if (o.k === "ring") { if (Math.abs(o.x - F.px) < .38 && Math.abs(o.y - F.alt) < .38) flHit(o); }
       else if (o.k === "portal" || o.k === "moon") { if (Math.abs(o.x - F.px) < .5 && Math.abs(o.y - F.alt) < .42) flHit(o); }
       else if (o.k === "mover") { const mp = flMover(o, t); if (Math.abs(mp.x - F.px) < .4 && F.alt > mp.y0 - .1 && F.alt < mp.y1 + .1) flHit(o); }
-      else if (flTouch(o, F.px, F.alt)) flHit(o); } }
+      else { const K = FLK[o.k]; if (Math.abs(o.x - F.px) < K[1] + .1 && F.alt < K[3] + .06) flHit(o); } } }
   if (F.rolled) rlTo(F, t, proj, -.7); flPalsTo(F, t, proj, -9);
   // the flower arch and the leaf at the end of the course
   const zA = F.L - F.dist; if (zA > .35 && zA < far) { if (F.night) warpGate(proj(0, .8, zA), t); const p = proj(0, 0, zA), im = F.night ? null : SPR.fl_arch; if (F.rolled) g.globalAlpha = rlFade(zA); if (im) { const h = H * 1.1 * 1.5 * p.k, w = h * im.width / im.height; g.drawImage(im, p.x - w / 2, p.y - h, w, h); } }

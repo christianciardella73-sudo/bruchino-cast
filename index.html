@@ -751,26 +751,28 @@ const FLK = { log: ["fl_log", .42, 0, .36], web: ["fl_web", .34, 0, .8], mushroo
 const FL_FLY = { spring: ["bird", "bee", "ladybug", "puff"], summer: ["dragonfly", "bee", "bird", "ladybug", "dragonfly"], autumn: ["leaf", "bird", "leaf", "ladybug"], winter: ["bird", "flake", "flake"], night: ["owl", "puff"] };
 function flFlyer(ss, r, x, y, z) { return { k: "mover", m: FL_FLY[ss][Math.floor(r() * FL_FLY[ss].length)], x, y, z, amp: .3 + r() * .8, f: .8 + r() * .8, ph: r() * 6 }; }
 const FL_BZ = 1.3, FL_V = 7, FL_TIME = 45, FL_SEASONS = ["spring", "summer", "autumn", "winter"], FL_FAR = 16, FL_LANES = [-3, -2, -1, 0, 1, 2, 3]; // speed (units/s), seconds, how far we see
+/** How hard each season of a race is: 1 = as it was when nobody won the leaf any more. It grows a little from season to season, but whoever keeps trying must get to the end. Fewer obstacles, further apart, fewer flyers, slower. */
+const FL_HARD = [.25, .35, .45, .55];
 /** One leg of the flight: easy at first, harder and harder; the last stretch before the arch is the thrill. Same for everyone today. */
 const FL_SEASONS_OF = {}; // which season each leg is (filled at the start: the moving obstacles depend on it)
 function flCourse(seed, leg) {
-  const r = dayRng(seed, 100 + leg), L = Math.round(FL_V * FL_TIME * 1.05), obs = [], kinds = [...Object.keys(FLK), "fly"]; let z = 24;
+  const hard = FL_HARD[leg] || 1, r = dayRng(seed, 100 + leg), L = Math.round(FL_V * FL_TIME * 1.05), obs = [], kinds = [...Object.keys(FLK), "fly"]; let z = 24;
   const lifeAt = .35 + r() * .3; let lifeDone = false; // one extra-life butterfly per leg (taken at most once per race)
   const goldAt = .2 + r() * .6; let goldDone = false; const ss = FL_SEASONS_OF[seed * 4 + leg] || "spring";
-  while (z < L - 10) { const p = z / L, last = p > .88, tunnel = p > .93; // the tunnel: rows with a single gap just before the arch
-    const n = tunnel ? 5 : last ? 2 + (r() < .6 ? 1 : 0) : p < .2 ? 1 : p < .45 ? 1 + (r() < .5 ? 1 : 0) : p < .7 ? 2 + (r() < .3 ? 1 : 0) : 2 + (r() < .6 ? 1 : 0); // the tunnel leaves two gaps
+  while (z < L - 10) { const p = z / L, e = p * hard, last = p > .88, tunnel = p > .93; // the tunnel: rows with a single gap just before the arch
+    const n = tunnel ? Math.round(2 + 3 * hard) : last ? 1 + (r() < hard * 1.2 ? 1 : 0) + (r() < .6 * hard ? 1 : 0) : e < .2 ? 1 : e < .45 ? 1 + (r() < .5 ? 1 : 0) : e < .7 ? 2 + (r() < .3 ? 1 : 0) : 2 + (r() < .6 ? 1 : 0); // the tunnel leaves two gaps
     const lanes = FL_LANES.slice().sort(() => r() - .5).slice(0, n);
     lanes.forEach(x => { const k = kinds[Math.floor(r() * kinds.length)], X = x + (r() - .5) * .7, Z = z + r() * 1.2; obs.push(k === "fly" ? flFlyer(ss, r, X, .7 + r() * .7, Z) : { k, x: X, z: Z }); });
     const free = FL_LANES.filter(x => !lanes.includes(x));
     // a moving obstacle now and then (bird; snowball / leaf / bee by season), a ring of flowers to fly through, one golden drop
-    if (!tunnel && p > .15 && r() < .22 + p * .2) obs.push({ k: "mover", m: r() < .35 ? "bird" : { winter: "snowball", autumn: "leaf", summer: "bee", spring: "bee" }[ss],
+    if (!tunnel && p > .15 && r() < (.22 + p * .2) * hard) obs.push({ k: "mover", m: r() < .35 ? "bird" : { winter: "snowball", autumn: "leaf", summer: "bee", spring: "bee" }[ss],
       x: (r() - .5) * 4, y: .3 + r() * 1.1, z: z + 4.5 + r(), amp: 1.5 + r() * 1.5, f: .8 + r() * .8, ph: r() * 6 });
     if (!tunnel && r() < .22) obs.push({ k: "ring", x: free[Math.floor(r() * free.length)] || 0, y: .35 + r() * 1, z: z + 5.6 });
     if (!goldDone && p > goldAt) { goldDone = true; obs.push({ k: "gold", x: free[Math.floor(r() * free.length)] || 0, y: .3 + r() * 1.1, z: z + 2.8 }); }
     else if (!lifeDone && p > lifeAt) { lifeDone = true; obs.push({ k: "life", x: free[Math.floor(r() * free.length)] || 0, y: .3 + r() * 1.1, z: z + 3.4 }); }
     else if (r() < .75) obs.push({ k: "nectar", x: free[Math.floor(r() * free.length)] || 0, y: .15 + r() * 1.2, z: z + 2.2 });
-    z += tunnel ? 4.8 : last ? 4.2 + r() : 11 - p * 6.5 + r() * 2; }
-  return { obs, L };
+    z += tunnel ? 6.4 - 1.6 * hard : last ? 7.5 - 3.3 * hard + r() : 11 - e * 6.5 + r() * 2; }
+  return { obs, L, hard };
 }
 // ---- an animal per season (only one of the four is golden, see the secret), over the still painting and over the running landscape alike (Chris's pictures, cut by cast/scorre/chars.py: resting, stretched in mid-jump, gathered; 1/2, 1/4 and 1/8 beside each).
 // w, h = sizes of the three; tall = height at rest in units; hops = jumps per unit run; up = how high (low: a high jump looks like a step onto the flowers further away); by = the clump it hides behind over the running landscape [picture, height]. It never hits anybody.
@@ -805,7 +807,7 @@ function flPalsTo(F, t, proj, z) { while (F.pals.length && F.pals[F.pals.length 
 const FL_WORLDS = 8; /** Played on the phone the screen itself tilts: the edges come at about 17 degrees instead of 25, so it stays easy to see. */
 const flFeel = v => Math.max(-1, Math.min(1, v * (PHONE ? 1.5 : 1)));
 let RLJS = false; const flWorld = i => FL_SEASONS[i % 4];
-function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=25"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
+function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=26"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
 if (PHONE) rollLoad();
 // A TV finds out by itself, at every flight: before the 3-2-1 it draws the busiest stretch of the running course and counts the frames, taking scenery away until it is smooth enough; below ROLL_MIN with the least scenery it plays the still painting.
 const ROLL_MIN = 13;
@@ -873,7 +875,7 @@ function flTint(b) { const back = SPR["fl_b_" + b.s], sp = back || SPR["b_" + b.
   gr.addColorStop(0, hex(b.w1)); gr.addColorStop(1, hex(b.w2 != null ? b.w2 : b.w1)); x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
   x.globalCompositeOperation = "destination-in"; x.drawImage(im, 0, 0); FLTINT = { k: b.sd, c }; return c; }
 /** Speed grows along the course: calm at the start, fast at the end. */
-function flSpeed(F) { return FL_V * (.8 + .4 * Math.min(1, F.dist / F.L)) * (F.slow > 0 ? .4 : 1) * (F.boost > F.last ? 1.4 : 1); }
+function flSpeed(F) { const hard = FL_HARD[F.leg] || 1; return FL_V * (.74 + .06 * hard + .4 * hard * Math.min(1, F.dist / F.L)) * (F.slow > 0 ? .4 : 1) * (F.boost > F.last ? 1.4 : 1); }
 function flPop(F, text, color, big) { F.pops.push({ t: F.last, text, color: color || "#FFE082", big: !!big }); }
 function flHit(o) { const F = FLIGHT; if (o.hit || F.crash || F.end || F.pause || F.warp) return; o.hit = true;
   if (o.k === "portal") { F.took["portal" + F.leg] = true; return warpIn(F, o); }
@@ -988,7 +990,7 @@ function warpIn(F, o, art) { const t = F.last; F.warp = { art, t, d: 0, ph: 0, s
 function warpMusic(F, on) { try { const r = F.src && F.src.s.playbackRate, now = AC.currentTime; if (!r) return; r.cancelScheduledValues(now); r.setValueAtTime(r.value, now); if (on) { r.linearRampToValueAtTime(WARP_R0, now + .4); r.linearRampToValueAtTime(WARP_R1, now + 11); } else r.setTargetAtTime(1, now, .12); } catch (e) {} }
 /** The notes climb, then ring at the top. */
 function warpNote(F, n, rate, vol) { const j = n <= 10 ? n - 1 : 10 + (n - 11) % 5; flCue("h" + (j < 10 ? j : j - 5), F, 0, rate * (j < 10 ? 1 : 2), vol); }
-function warpStep(F, t, dt) { const T = F.warp, far = Math.min(1, T.d / T.line[WARP_N - 1].z), v = (WARP_V + 8 * far) * Math.min(1, .3 + (t - T.t) * .7), rate = WARP_R0 + (WARP_R1 - WARP_R0) * Math.min(1, (t - T.t) / 11); T.d += v * dt; T.ph += (v / WARP_V) ** 1.6 * dt * (T.art ? 1.3 : 1.15); T.spin += (v / WARP_V) ** 1.6 * dt * .75;
+function warpStep(F, t, dt) { const T = F.warp, far = Math.min(1, T.d / T.line[WARP_N - 1].z), v = (WARP_V + 8 * far) * Math.min(1, .3 + (t - T.t) * .7), rate = WARP_R0 + (WARP_R1 - WARP_R0) * Math.min(1, (t - T.t) / 11); T.d += v * dt; T.ph += (v / WARP_V) ** 1.6 * dt * (T.art ? 1.3 : 1.15); T.spin += (v / WARP_V) ** 1.6 * dt * .375;
   if (T.next < WARP_N && T.next % WARP_ARC === 0 && T.run && T.d > (T.gap || 0)) { T.gap = T.d + WARP_GAP * 1.3; T.soft = (T.soft || 0) + 1; warpNote(F, T.run + T.soft, rate, .3); } // from one arc to the next the arpeggio goes on, softly: it never stops
   while (T.next < WARP_N && T.line[T.next].z - T.d <= FL_BZ) { const q = T.line[T.next++];
     if (Math.abs(q.x - F.px) < .7 * (F.rolled ? RL_SIDE : 1) && Math.abs(q.y - F.alt) < .42) { q.hit = true; T.run++; T.got++; F.nectar++; const m = Math.min(10, 1 + Math.floor(T.run / 5)); if (m !== T.m) { T.m = m; T.mt = t; } T.pts += (T.art ? 4 : 2) * m; T.soft = 0; F.bump = t; T.fx.push(t);

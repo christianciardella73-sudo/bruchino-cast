@@ -703,7 +703,7 @@ function frame(now) {
   requestAnimationFrame(frame); // keep going even if one frame fails
   try {
     STAT.frames++; WORST = Math.max(WORST, now - WLAST); WLAST = now;
-    FPSN++; if (now - FPST > 1000) { FPS = Math.round(FPSN * 1000 / (now - FPST)); FPSN = 0; FPST = now; WSHOW = Math.round(WORST); WORST = 0; if (FLIGHT && FLIGHT.rolled && !FLIGHT.probe && !FLIGHT.pause) { const lv = rlLite; rlPace(FPS); if (rlLite !== lv) FLIGHT.secs = FLIGHT.sum = 0; else { FLIGHT.secs++; FLIGHT.sum += FPS; } } /* judged only with the scenery it has now */
+    FPSN++; if (now - FPST > 1000) { FPS = Math.round(FPSN * 1000 / (now - FPST)); FPSN = 0; FPST = now; WSHOW = Math.round(WORST); WORST = 0; if (FLIGHT && FLIGHT.rolled && !FLIGHT.probe && !FLIGHT.pause && !FLIGHT.cover) { const lv = rlLite; rlPace(FPS); if (rlLite !== lv) FLIGHT.secs = FLIGHT.sum = 0; else { FLIGHT.secs++; FLIGHT.sum += FPS; } } /* judged only with the scenery it has now */
       if (PHONE && FLIGHT) { SLOW = FPS > 5 && FPS < (FLIGHT.rolled ? 50 : 40) ? SLOW + 1 : 0; if (SLOW >= 3 && PHONE_H > 400) { PHONE_H = PHONE_H > 800 ? 800 : PHONE_H > 540 ? 540 : 400; SLOW = 0; } } }
     FEWER = TV && !!FLIGHT && FLIGHT.rolled && rlLite > 3; resize();
     const t = (now - T0) / 1000;
@@ -797,13 +797,15 @@ const ROLL_MIN = 13;
 const LOOK = { en: ["Go!", "Warming up the wings… checking how strong your TV is!"], it: ["Via!", "Scaldo le ali… vediamo quanta potenza ha la tua TV!"], es: ["¡Ya!", "Calentando las alas… ¡a ver cuánta potencia tiene tu tele!"], pt: ["Já!", "Aquecendo as asas… vamos ver a potência da sua TV!"],
   fr: ["Partez !", "J’échauffe mes ailes… voyons la puissance de ta télé !"], de: ["Los!", "Flügel aufwärmen… mal sehen, wie viel Power dein TV hat!"], ja: ["スタート!", "羽の準備運動中… テレビのパワーをチェック!"], ko: ["출발!", "날개 푸는 중… TV의 힘을 확인하고 있어요!"],
   id: ["Mulai!", "Pemanasan sayap… cek dulu tenaga TV-mu!"], tr: ["Başla!", "Kanatlar ısınıyor… TV'nin gücüne bakıyoruz!"] };
-function lookText(F) { if (!F.look) { const l = (navigator.language || "en").slice(0, 2).toLowerCase().replace("in", "id"); F.look = (Object.values(LOOK).find(x => x[0] === F.txt.go) || LOOK[l] || LOOK.en)[1]; } return F.look; }
+function flLang(F) { if (!F.lang) { const l = (navigator.language || "en").slice(0, 2).toLowerCase().replace("in", "id"); F.lang = Object.keys(LOOK).find(k => LOOK[k][0] === F.txt.go) || (LOOK[l] ? l : "en"); } return F.lang; }
+/** The curtain is up: pictures arriving, or the look itself. */
+const looking = F => F.auto && !F.menu && !F.end && !!(F.probe || F.roll && !F.rolled && F.rollT);
 /** The curtain over it: the colours of the season with rays, the player's butterfly warming up its wings faster and faster, the sentence and the bar (pictures arriving, then the look). */
 const LOOK_BG = { winter: ["#6FB7F2", "#2F6FC4"], spring: ["#8ED76B", "#2F9E6B"], summer: ["#FFB64D", "#F0703A"], autumn: ["#F08A45", "#B5432E"] };
 let LOOKING = false;
-function lookShow(F, t) { const on = !!F && F.auto && !F.menu && !F.end && !!(F.probe || F.roll && !F.rolled && F.rollT), E = document.getElementById("look"); if (!on && !LOOKING) return;
+function lookShow(F, t) { const on = !!F && looking(F), E = document.getElementById("look"); if (!on && !LOOKING) return;
   if (on !== LOOKING) { LOOKING = on; E.className = on ? "on" : ""; if (!on) return;
-    const [c1, c2] = LOOK_BG[F.season], ray = Array.from({ length: 12 }, (_, i) => `rgba(255,255,255,.13) ${i * 30}deg ${i * 30 + 15}deg, transparent ${i * 30 + 15}deg ${i * 30 + 30}deg`).join(", "), said = lookText(F).split("… "), im = SPR["b_" + F.b.s] || SPR["fl_b_" + F.b.s];
+    const [c1, c2] = LOOK_BG[F.season], ray = Array.from({ length: 12 }, (_, i) => `rgba(255,255,255,.13) ${i * 30}deg ${i * 30 + 15}deg, transparent ${i * 30 + 15}deg ${i * 30 + 30}deg`).join(", "), said = LOOK[flLang(F)][1].split("… "), im = SPR["b_" + F.b.s] || SPR["fl_b_" + F.b.s];
     E.style.background = `conic-gradient(from 7deg at 50% 36%, ${ray}), radial-gradient(circle at 50% 36%, ${c1}, ${c2})`; E.children[1].textContent = said[0] + "…"; E.children[2].textContent = said[1]; if (im) E.children[0].src = im.src; E.children[0].style.visibility = im ? "" : "hidden"; F.warm = 0; F.warmT = t; }
   const k = F.probe ? .3 + .7 * (1 - Math.exp(-(t - (F.probe.since || t)) / 3.5)) : .3 * (typeof rlPart === "function" ? rlPart(F.season) : 0);
   F.warm += Math.min(.1, t - F.warmT) * (7 + 22 * k); F.warmT = t; // the beat is added up: faster without jumps
@@ -842,7 +844,7 @@ function flightStart(m, now) {
   FLIGHT = { b: m.b, leaf: !!m.leaf, txt: m.txt || {}, seed, seasons, leg: 0, season: seasons[0], legsWon: 0, lives: 3, lifeTaken: false, nc: 0, shield: 0, score: 0, legScore0: 0, combo: 0, boost: 0, pops: [], sips: [], bump: 0, trail: [], stars: [], legHits: 0, legNectar: 0, legSeen: 0, music: 0, wind: 0,
     obs: c.obs, L: c.L, dist: 0, px: 0, tx: 0, ty: 0, alt: .6, vy: 0, bank: 0, slow: 0, shake: 0, hits: 0, nectar: 0, t0: now, last: now, end: 0, sent: false, gust: 0, beat: 0, secs: 0, sum: 0 };
   if (PHONE || TV) rollStart(FLIGHT, now); FLIGHT.auto = TV; if (TV) flFree(FLIGHT); if (TV && typeof rlLite === "number") { rlLite = 1; rlSlow = rlFast = rlTop = 0; rlUp = false; }
-  const songs = flNextSongs(); FL_NEXT_SONGS = null; FLIGHT.songs = songs; FLIGHT.song = songs[0];
+  flCoverOn(FLIGHT); const songs = flNextSongs(); FL_NEXT_SONGS = null; FLIGHT.songs = songs; FLIGHT.song = songs[0];
   play("chime", .8); flPrepare(songs[0]); // the music of the first season is ready by the end of the countdown
 }
 let FLTINT = null; // the grey butterfly coloured like the chosen one (only if its species has no illustration)
@@ -887,6 +889,35 @@ function flLegDone(F, t) { F.legsWon++;
   if (F.leg >= 3) { F.end = t; return; }
   // the leaf is the prize for all four seasons: in between only the arch and the stars
   F.pause = { t, leaf: false, stars: st }; flCue("leg", F); setTimeout(() => play("heart", .6), 900); }
+/** The cover of a season: its still painting with its name, before the 3-2-1; then it fades into the world that is flown. The countdown waits for it. */
+const FL_COVER = 1.9, FL_COVER_OUT = .5, FL_NAMES = { // spring, summer, autumn, winter
+  en: ["SPRING", "SUMMER", "AUTUMN", "WINTER"], it: ["PRIMAVERA", "ESTATE", "AUTUNNO", "INVERNO"], es: ["PRIMAVERA", "VERANO", "OTOÑO", "INVIERNO"], pt: ["PRIMAVERA", "VERÃO", "OUTONO", "INVERNO"],
+  fr: ["PRINTEMPS", "ÉTÉ", "AUTOMNE", "HIVER"], de: ["FRÜHLING", "SOMMER", "HERBST", "WINTER"], ja: ["春", "夏", "秋", "冬"], ko: ["봄", "여름", "가을", "겨울"],
+  id: ["MUSIM SEMI", "MUSIM PANAS", "MUSIM GUGUR", "MUSIM DINGIN"], tr: ["İLKBAHAR", "YAZ", "SONBAHAR", "KIŞ"] };
+const FL_INK = { spring: ["#FFFFFF", "#FF9CC2", "#2E7D32"], summer: ["#FFFDE7", "#FFCA28", "#C2410C"], autumn: ["#FFF3E0", "#FFA040", "#7A2E12"], winter: ["#FFFFFF", "#9ADBFF", "#1B4F91"] }; // top and bottom of the letters, their outline
+try { new FontFace("FredokaCover", "url(cover.woff2)", { weight: "700" }).load().then(f => document.fonts.add(f)).catch(() => {}); } catch (e) {} // only the letters of the names; Japanese and Korean use the font of the device
+function flCoverOn(F) { F.cover = DEMO && !ROLL ? null : { t: 0, from: 0 }; }
+/** Draws the cover; true while it hides everything (the world is not drawn under it). */
+function flCover(F, t) { const C = F.cover; C.from = C.from || t; const bg = flBg();
+  if (!C.t) { if (!bg && t - C.from < 3) { g.fillStyle = LOOK_BG[F.season][1]; g.fillRect(0, 0, W, H); return true; } C.t = t; }
+  if (F.roll && !F.rolled && F.rollT && t - C.t > FL_COVER - .1) C.t = t - FL_COVER + .1; // still loading: the cover stays
+  const a = t - C.t, out = Math.max(0, (a - FL_COVER) / FL_COVER_OUT); if (out >= 1) { F.cover = null; return false; }
+  g.save(); g.globalAlpha = 1 - out;
+  if (bg) { const bw = W * 1.3, bh = H * 1.3; g.drawImage(bg, (W - bw) / 2, (H - bh) / 2 + H * .02, bw, bh); } else { g.fillStyle = LOOK_BG[F.season][1]; g.fillRect(0, 0, W, H); }
+  const name = FL_NAMES[flLang(F)][FL_SEASONS.indexOf(F.season)], [c1, c2, ink] = FL_INK[F.season], font = z => `700 ${Math.round(z)}px FredokaCover, "Google Sans", Roboto, sans-serif`;
+  let z = H * (name.length < 3 ? .4 : .25); g.font = font(z); g.textAlign = "left"; g.textBaseline = "middle"; const gap = .03, wide = g.measureText(name).width + z * gap * (name.length - 1);
+  if (wide > W * .82) { z *= W * .82 / wide; g.font = font(z); }
+  const ls = [...name], ws = ls.map(c => g.measureText(c).width), x0 = (W - ws.reduce((p, q) => p + q, 0) - z * gap * (ls.length - 1)) / 2, y = H * .42;
+  g.translate(0, y); g.globalAlpha = 1; g.lineJoin = "round"; const fill = g.createLinearGradient(0, -z * .4, 0, z * .4); fill.addColorStop(.15, c1); fill.addColorStop(.9, c2);
+  // the letters drop in one after the other with a bounce, and pop away as the painting fades (never see-through: the outlines overlap); all the outlines first, so no letter is covered by its neighbour's
+  for (let pass = 0; pass < 2; pass++) { let x = x0; ls.forEach((c, i) => { const u = Math.max(0, Math.min(1, (a - .1 - i * .5 / ls.length) / .45)), xx = x; x += ws[i] + z * gap; if (!u || c === " ") return;
+    const v = Math.max(0, Math.min(1, out * 1.6 - i * .6 / ls.length)), e = 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2, k = (.1 + .9 * e) * (1 + .5 * v - 1.5 * v * v); if (k <= .02) return; g.save(); g.translate(xx + ws[i] / 2, -(1 - e) * z * .7 + Math.sin(a * 3 + i * .7) * z * .015); g.scale(k, k);
+    if (!pass) { g.strokeStyle = g.fillStyle = ink; g.lineWidth = z * .17; g.strokeText(c, -ws[i] / 2, z * .05); g.strokeText(c, -ws[i] / 2, 0); } else { g.fillStyle = fill; g.fillText(c, -ws[i] / 2, 0); }
+    g.restore(); }); }
+  g.restore(); return !out; }
+/** The pictures are on their way. */
+function flLoadBar(F) { const k = typeof rlPart === "function" ? rlPart(F.season) : 0, w = W * .24, h = H * .022, x = (W - w) / 2, y = H * .64;
+  g.fillStyle = "rgba(40,30,20,.35)"; g.beginPath(); g.roundRect(x - 3, y - 3, w + 6, h + 6, h); g.fill(); g.fillStyle = "#FFD54F"; g.beginPath(); g.roundRect(x, y, Math.max(h, w * k), h, h / 2); g.fill(); }
 const FL_PORTAL_Y = .34;
 /** End of a season: a round window opens on the next season's landscape, the butterfly flies in, the window grows to fill the screen. */
 function flPortal(F, a, t) { const nx = F.seasons[F.leg + 1]; if (!nx) return; const n = "fl_bg_" + nx;
@@ -910,7 +941,7 @@ function flPortal(F, a, t) { const nx = F.seasons[F.leg + 1]; if (!nx) return; c
     g.fillStyle = i % 2 ? "#FFF59D" : "#FFFFFF"; g.globalAlpha = (1 - ek) * (.4 + .6 * tw); g.beginPath(); g.arc(px, py, H * (.004 + .005 * tw), 0, TAU); g.fill(); }
   g.restore(); }
 function flNextLeg(F, t) { rollJudge(F); F.pause = null; F.leg++; F.season = F.seasons[F.leg]; F.song = F.songs[F.leg]; F.rolled = !!F.roll && rollHere(F.season);  F.rollT = F.roll && !F.rolled ? t : 0; if (F.roll && F.seasons[F.leg + 1] && typeof rlLoad === "function") rlLoad(F.seasons[F.leg + 1]); flRow(F);
-  F.dist = 0; F.nc = 0; F.shield = 0; F.t0 = t; if (TV) flFree(F); if (F.rolled && F.auto && F.missed) rollLook(F); }
+  F.dist = 0; F.nc = 0; F.shield = 0; F.t0 = t; flCoverOn(F); if (TV) flFree(F); if (F.rolled && F.auto && F.missed) rollLook(F); }
 /** On a TV what was flown over is given back: the running landscapes and the still paintings, but this season and the next. */
 function flFree(F) { const keep = [F.season, F.seasons[F.leg + 1]]; if (typeof rlKeep === "function") rlKeep(...keep); Object.keys(FLBG).forEach(n => { if (!keep.includes(n.slice(6))) { FLBG[n].src = ""; delete FLBG[n]; } }); }
 function flText(t, x, y, size, color, align) { g.font = `800 ${Math.round(size)}px "Google Sans", Roboto, sans-serif`; g.textAlign = align || "center"; g.textBaseline = "middle";
@@ -1169,7 +1200,7 @@ function flMenuPick(F, now) { const M = F.menu; F.menu = null; F.gest = null;
   if (M.kind === "pilot") { F.pilot = M.sel; play("pilot", 1); }
   else { F.roll = F.rolled = F.auto = false; F.probe = null; F.seasons = FL_SEASONS.map((_, k) => FL_SEASONS[(M.sel + k) % 4]); F.season = F.seasons[0]; F.seasons.forEach((ss, k) => FL_SEASONS_OF[F.seed * 4 + k] = ss);
     flRow(F); F.dist = 0; play("world", 1); if (M.sel > 3) { rollStart(F, now); F.show = true; } }
-  flPop(F, "\u2713", "#FFF59D", true); F.t0 = now; F.cd = -1; } // and the 3-2-1 starts again
+  if (M.kind === "world") flCoverOn(F); flPop(F, "\u2713", "#FFF59D", true); F.t0 = now; F.cd = -1; } // and the 3-2-1 starts again
 /** Phone (steer x, y from -1 to 1). */
 function flTilt(F, x, y, now) { const M = F.menu;
   if (!M) { if (!flMenuOk(F, now)) { F.gest = null; return; }
@@ -1219,10 +1250,13 @@ function flightDraw(t) {
   const F = FLIGHT, dt = Math.min(.05, Math.max(0, t - F.last)); F.last = t;
   if (F.crash && t - F.crash.t >= 1.5) flAfterCrash(F); // the crash is over: back to the start (before reading it below)
   if (F.pause && F.txt.tap && !F.pause.ok) F.pause.t = Math.max(F.pause.t, t - 2.4); // played on the phone: wait for a touch in front of the portal (Samsung locks a game nobody touches)
-  if (F.pause && t - F.pause.t >= 4) flNextLeg(F, t); // the leaf shown: on to the next season
+  if (F.pause && t - F.pause.t >= 3.6) flNextLeg(F, t); // the leaf shown: on to the next season
   if (F.roll && !F.rolled && F.rollT && !F.menu) rollWait(F, t);
   if (F.probe) rollProbe(F, t);
   if (F.menu) { F.t0 = t; if (t - F.menu.act > FL_MENU_IDLE) flMenuPick(F, t); } // the countdown waits for the menu
+  if (F.menu) F.cover = null; // whoever is choosing has seen it; a new world brings its own
+  if (F.cover && !looking(F)) { F.t0 = t; if (F.cover.t && t - F.cover.t >= FL_COVER && !(F.roll && !F.rolled && F.rollT)) F.cd = -1;
+    else if (flCover(F, t)) { flMusic(F, false); if (F.roll && !F.rolled && F.rollT && t - F.rollT > 2) flLoadBar(F); return; } }
   const age = t - F.t0, ca = F.crash ? t - F.crash.t : -1, go = age >= 3 && ca < 0 && !F.pause;
   if (go && !F.end) { const v = flSpeed(F); F.dist += v * dt; F.score += v * dt; F.slow -= dt; F.shake -= dt; if (F.dist >= F.L) flLegDone(F, t); }
   F.wind = F.season === "autumn" ? Math.sin(t * .4) * Math.max(0, Math.sin(t * 1.1)) * 1.4 : 0; F.gust += F.wind * dt; // autumn gusts push sideways; gust = how far they have carried the leaves
@@ -1395,10 +1429,9 @@ function flightDraw(t) {
     if (F.txt.tap && !F.pause.ok) { g.globalAlpha *= .65 + .35 * Math.sin(t * 5); flText(F.txt.tap, W / 2, H * .88, H * .07, "#FFD54F"); } g.restore(); }
   if (F.again && t - F.again < 2.2 && !F.end) { g.save(); g.globalAlpha = Math.min(1, (2.2 - (t - F.again)) / .5); flText(F.txt.again || "", W / 2, H * .2, H * .07, "#FFCDD2"); g.restore(); }
   // countdown sounds: three beeps and a brighter "go" chord (also after a crash and at each new season)
-  { const c = F.menu || F.probe ? -2 : age < 3 && ca < 0 && !F.pause ? Math.floor(age) : age >= 3 && age < 3.6 && ca < 0 && !F.pause ? 3 : -1;
+  { const c = F.menu || F.probe || F.cover ? -2 : age < 3 && ca < 0 && !F.pause ? Math.floor(age) : age >= 3 && age < 3.6 && ca < 0 && !F.pause ? 3 : -1;
     if (F.roll && !F.rolled && F.rollT && t - F.rollT > .4 && (!F.auto || F.menu)) { // the pictures are on their way (a TV has its curtain, lookShow)
-      const k = typeof rlPart === "function" ? rlPart(F.season) : 0, w = W * .24, h = H * .022, x = (W - w) / 2, y = H * .64;
-      g.fillStyle = "rgba(40,30,20,.35)"; g.beginPath(); g.roundRect(x - 3, y - 3, w + 6, h + 6, h); g.fill(); g.fillStyle = "#FFD54F"; g.beginPath(); g.roundRect(x, y, Math.max(h, w * k), h, h / 2); g.fill(); }
+      flLoadBar(F); }
     if (c >= 0 && c !== F.cd) flCue("count", F, c);
     F.cd = c; if (age >= 3.6) F.cd = -1; }
   if (age >= 3 && age < 3.7 && ca < 0 && !F.pause) { const k = (age - 3) / .7; g.save(); g.globalAlpha = 1 - k; // the "go" burst
@@ -1408,6 +1441,7 @@ function flightDraw(t) {
   if (F.rolled && ROLL) { // only on the trial page
     g.save(); g.font = `700 ${Math.round(H * .035)}px sans-serif`; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillStyle = "#24415F"; g.fillText(FPS + " fps \u00B7 " + WSHOW + " ms \u00B7 " + H + " \u00B7 " + (F.probe ? "prova L" + rlLite : F.rolled ? "L" + rlLite : "fermo"), W * .985, H * .975); g.restore(); } // trial: frames per second, the slowest frame, the lines drawn, how much was taken away (L0 = nothing)
   if (F.menu) flMenuDraw(F, t);
+  else if (F.cover) { if (!looking(F)) flCover(F, t); }
   else if (age < 3 && ca < 0 && !F.probe && !(F.auto && F.roll && !F.rolled && F.rollT)) { const n = 3 - Math.floor(age), k = age % 1; g.save(); g.globalAlpha = 1 - k * .6; flText(String(n), W / 2, H * .36, H * (.22 + .1 * (1 - k)), "#fff"); g.restore(); }
   if (F.end) { const a = t - F.end;
     if (!F.sent) { F.sent = true; if (F.lost) { play("no", .6); flCue("lost", F); } else { flCue("win", F); setTimeout(() => play("heart", .8), 900); } toPhone({ type: "flight_end", nectar: F.nectar, hits: F.hits, won: F.legsWon >= 4 }); F.rec = flRecord(Math.floor(F.score)); if (F.rec.newAll) setTimeout(() => play("chime", 1), 700); }

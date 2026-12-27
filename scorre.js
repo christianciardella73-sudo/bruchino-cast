@@ -58,12 +58,28 @@ function rlGrow(z) { if (rlLite < 3) return rlFade(z); const k = Math.max(0, Mat
 /** What grows on one row. put(picture, x, height, distance, mirrored, sway) stands it up; flat(picture, x, distance, width, depth) lays it down. Nothing taller than the grass stands where obstacles do (|x| < 2.8). */
 function rlRow(F, t, proj, i) { const z = i * RL_CELL - F.dist; const end = rlLite > 2 ? 23.5 : RL_FAR - 2.5; if (z < -.9 || z > end + 2.5) return; const S = RLS[rlW(F)], RL = S.im, RL_W = S.pics;
   const pick = (n, w, max) => { const lv = Math.max(0, Math.min(3, Math.floor(Math.log2(max / w)))); let lx = 0; for (let j = 0; j < lv; j++) lx += (RL_W[n] >> j) + 4; return [lx, lv]; }; // the stored size nearest to the one needed
-  const put = (n, x, h, zz, flip, sway) => { if (zz < .5 || zz > end) return; // each thing by its own distance, not by its row's: it fades in and out, never at once
+  const late = i < 16 ? [] : null, put = (n, x, h, zz, flip, sway) => { if (zz < .5 || zz > end) return; if (late) late.push([zz, () => stand(n, x, h, zz, flip, sway)]); else stand(n, x, h, zz, flip, sway); };
+  const stand = (n, x, h, zz, flip, sway) => { // each thing by its own distance, not by its row's: it fades in and out, never at once
     const im = RL[n], p = proj(x, 0, zz), hh = h * H * 1.1 * p.k, w = hh * RL_W[n] / im.height; if (p.x + w < -W * .15 || p.x - w > W * 1.15) return; const [lx, lv] = pick(n, hh, im.height);
     g.globalAlpha = Math.min(rlGrow(zz), (zz - .5) / .5); g.save(); g.translate(p.x, p.y + hh * .05); if (sway) g.rotate(sway); if (flip) g.scale(-1, 1); g.drawImage(im, lx, 0, RL_W[n] >> lv, im.height >> lv, -w / 2, -hh, w, hh); g.restore(); };
   const flat = (n, x, zz, w, d) => { if (zz < .5 || zz > end) return; const a = proj(x, 0, zz), b = proj(x, 0, zz + d), sw = w * W * .4 * a.k; if (a.x + sw < -W * .15 || a.x - sw > W * 1.15 || a.y - b.y < .8) return; const im = RL[n], [lx, lv] = pick(n, sw, RL_W[n]);
     g.globalAlpha = rlGrow(zz) * Math.min(1, (zz - .5) / .5); g.drawImage(im, lx, 0, RL_W[n] >> lv, im.height >> lv, a.x - sw / 2, b.y, sw, a.y - b.y); };
-  const R = k => rlRnd(i, k), side = R(50) < .5 ? -1 : 1; RL_ROWS[rlW(F)]({ F, t, proj, i, z, R, put, flat, side }); }
+  const R = k => rlRnd(i, k), side = R(50) < .5 ? -1 : 1; if (late) rlStart(F, t, i, put, flat); RL_ROWS[rlW(F)]({ F, t, proj, i, z, R, put, flat, side });
+  if (late) late.sort((a, b) => b[0] - a[0]).forEach(q => q[1]()); }
+/** The garden we start from: as full as the painting just seen, big flowers right in front of us (the countdown is spent looking at it). It stands in the world, so at the start we fly over it, and it thins out until only the rows are left; nothing of it is drawn after that.
+ *  Bands of things as wide as the screen at their distance. Each season: what stands there (x of the screen's half width, -1..1, a = |x|, r = 0..1) as [picture, height], or [picture, width, true] lying down. */
+const RL_START = {
+  winter: (a, r) => r < (a > .55 ? .6 : .4) ? ["bells", a > .55 ? .32 : .15] : r < .66 && a > .7 ? ["berries", .36] : null,
+  spring: (a, r) => a < .13 ? null : r < .4 ? ["flora0", .15 + a * .13] : r < .8 ? ["flora1", .15 + a * .13] : r < .87 && a > .5 ? ["puffs", .3] : ["grass", .14 + a * .1],
+  summer: (a, r) => a < .16 ? null : r < (a > .4 ? .68 : .3) ? ["wheat", .17 + a * .2] : r < .95 ? ["poppies", .12 + a * .08] : null,
+  autumn: (a, r) => r < .5 ? ["leaf" + Math.floor(r * 6), .2 + a * .16, true] : r < .74 ? ["grass", .12 + a * .08] : a > .62 ? ["mums", .3] : null,
+  night: (a, r) => a < .3 ? null : r < .7 ? ["flora" + Math.floor(r * 4.28), .14 + a * .16] : ["grass", .2],
+};
+const RL_PLANTS = []; for (let j = 0, z = 1.04; z < 24; j++, z *= rlLite ? 1.24 : 1.16) for (let k = 0, n = rlLite ? 9 : 14; k < n; k++) { const q = j * 20 + k, u = ((k + .5 + (rlRnd(q, 901) - .5) * .8) / n * 2 - 1) * 1.6; // wider than the screen: we may look a little aside
+  if (rlRnd(q, 902) < 1.2 - z / 20) RL_PLANTS.push({ u, x: u * 1.25 * z, z: z * (1 + rlRnd(q, 903) * .14), r: rlRnd(q, 904), b: .85 + rlRnd(q, 905) * .35 }); }
+for (let k = 0, n = rlLite ? 22 : 60; k < n; k++) { const z = 4 + 22 * Math.pow(k / n, 1.3), x = (rlRnd(k, 911) - .5) * 9; RL_PLANTS.push({ u: x / 5, x, z, r: rlRnd(k, 912), b: .85 + rlRnd(k, 913) * .35 }); } // and those met just after the start, fewer and fewer
+function rlStart(F, t, i, put, flat) { const kind = RL_START[rlW(F)]; for (const o of RL_PLANTS) { if (rlLite > 2 && o.b > 1.02 || Math.floor(o.z / RL_CELL) !== i || Math.abs(o.x) > 7) continue; const w = kind(Math.min(1, Math.abs(o.u)), o.r); if (!w) continue;
+  if (w[2]) flat(w[0], o.x, o.z - F.dist, w[1] * o.b, w[1] * o.b * 1.15); else put(w[0], o.x, w[1] * o.b, o.z - F.dist, o.b > 1, Math.sin(t * 1.5 + o.x * 2 + o.z) * .03); } }
 const RL_ROWS = {
   winter({ F, t, proj, i, z, R, put, flat, side }) {
     // a frozen pond now and then, never across the footprints. Nothing taller than the grass stands where obstacles do: only flat things there

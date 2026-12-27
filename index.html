@@ -704,7 +704,7 @@ function frame(now) {
   requestAnimationFrame(frame); // keep going even if one frame fails
   try {
     STAT.frames++; WORST = Math.max(WORST, now - WLAST); WLAST = now;
-    FPSN++; if (now - FPST > 1000) { FPS = Math.round(FPSN * 1000 / (now - FPST)); FPSN = 0; FPST = now; WSHOW = Math.round(WORST); WORST = 0; if (FLIGHT && FLIGHT.rolled && !FLIGHT.probe && !FLIGHT.pause && !FLIGHT.cover && !FLIGHT.warp) { const lv = rlLite; rlPace(FPS); if (rlLite !== lv) FLIGHT.secs = FLIGHT.sum = 0; else { FLIGHT.secs++; FLIGHT.sum += FPS; } } /* judged only with the scenery it has now */
+    FPSN++; if (now - FPST > 1000) { FPS = Math.round(FPSN * 1000 / (now - FPST)); FPSN = 0; FPST = now; WSHOW = Math.round(WORST); WORST = 0; if (FLIGHT && FLIGHT.rolled && !FLIGHT.probe && !FLIGHT.pause && !FLIGHT.cover && !FLIGHT.warp && FLIGHT.dist > 12) { const lv = rlLite; rlPace(FPS); if (rlLite !== lv) FLIGHT.secs = FLIGHT.sum = 0; else { FLIGHT.secs++; FLIGHT.sum += FPS; } } /* judged only with the scenery it has now */
       if (PHONE && FLIGHT) { SLOW = FPS > 5 && FPS < (FLIGHT.rolled ? 50 : 40) ? SLOW + 1 : 0; if (SLOW >= 3 && PHONE_H > 400) { PHONE_H = PHONE_H > 800 ? 800 : PHONE_H > 540 ? 540 : 400; SLOW = 0; } } }
     FEWER = TV && !!FLIGHT && FLIGHT.rolled && rlLite > 3; resize();
     const t = (now - T0) / 1000;
@@ -805,7 +805,7 @@ function flPalsTo(F, t, proj, z) { while (F.pals.length && F.pals[F.pals.length 
 const FL_WORLDS = 8; /** Played on the phone the screen itself tilts: the edges come at about 17 degrees instead of 25, so it stays easy to see. */
 const flFeel = v => Math.max(-1, Math.min(1, v * (PHONE ? 1.5 : 1)));
 let RLJS = false; const flWorld = i => FL_SEASONS[i % 4];
-function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=24"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
+function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=25"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
 if (PHONE) rollLoad();
 // A TV finds out by itself, at every flight: before the 3-2-1 it draws the busiest stretch of the running course and counts the frames, taking scenery away until it is smooth enough; below ROLL_MIN with the least scenery it plays the still painting.
 const ROLL_MIN = 13;

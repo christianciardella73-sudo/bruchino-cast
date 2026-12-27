@@ -751,8 +751,8 @@ const FLK = { log: ["fl_log", .42, 0, .36], web: ["fl_web", .34, 0, .8], mushroo
 const FL_FLY = { spring: ["bird", "bee", "ladybug", "puff"], summer: ["dragonfly", "bee", "bird", "ladybug", "dragonfly"], autumn: ["leaf", "bird", "leaf", "ladybug"], winter: ["bird", "flake", "flake"], night: ["owl", "puff"] };
 function flFlyer(ss, r, x, y, z) { return { k: "mover", m: FL_FLY[ss][Math.floor(r() * FL_FLY[ss].length)], x, y, z, amp: .3 + r() * .8, f: .8 + r() * .8, ph: r() * 6 }; }
 const FL_BZ = 1.3, FL_V = 7, FL_TIME = 45, FL_SEASONS = ["spring", "summer", "autumn", "winter"], FL_FAR = 16, FL_LANES = [-3, -2, -1, 0, 1, 2, 3]; // speed (units/s), seconds, how far we see
-/** How hard each season of a race is: 1 = as it was when nobody won the leaf any more. It grows a little from season to season, but whoever keeps trying must get to the end. Fewer obstacles, further apart, fewer flyers, slower. */
-const FL_HARD = [.25, .35, .45, .55];
+/** How hard each season of a race is: 1 = as it was when nobody won the leaf any more. [.25, .35, .45, .55] was too easy. It grows from season to season, but whoever keeps trying must get to the end. Fewer obstacles, further apart, fewer flyers, slower. */
+const FL_HARD = [.45, .6, .75, .85];
 /** One leg of the flight: easy at first, harder and harder; the last stretch before the arch is the thrill. Same for everyone today. */
 const FL_SEASONS_OF = {}; // which season each leg is (filled at the start: the moving obstacles depend on it)
 function flCourse(seed, leg) {

@@ -96,7 +96,7 @@ function showErr(e) { STAT.err = String(e && e.message || e); const m = String(e
 addEventListener("error", e => showErr(e.error || e.message));
 let GOT = 0; // time the first garden arrived
 let NECTAR = null, BIRTH = null, JOY = -99, ROOMCLOSE = null, MSG = null, LEAVES = [], ANT = null; // Mimì: leaflets [i, x, depth], trip {i, t0}
-const SFX = {toc: "sfx/toc.wav", boing: "sfx/boing.wav", snore: "sfx/snore.wav", chime: "sfx/chime.wav", heart: "sfx/heart.wav", crack: "sfx/crack.wav", giggle: "sfx/giggle.wav", no: "sfx/no.wav", select: "sfx/select.wav", ant: "sfx/ant.wav", ladybug: "sfx/ladybug.wav", bee: "sfx/bee.wav", snail: "sfx/snail.wav", leaf_win: "sfx/leaf_win.wav", leaf_done: "sfx/leaf_done.wav", pilot: "sfx/pilot.wav", menu_open: "sfx/menu_open.wav", menu_tick: "sfx/menu_tick.wav", cover: "sfx/cover.wav", warp: "sfx/warp.wav", warp_out: "sfx/warp_out.wav", night: "sfx/night.wav", dawn: "sfx/dawn.wav"};
+const SFX = {toc: "sfx/toc.wav", boing: "sfx/boing.wav", snore: "sfx/snore.wav", chime: "sfx/chime.wav", heart: "sfx/heart.wav", crack: "sfx/crack.wav", giggle: "sfx/giggle.wav", no: "sfx/no.wav", select: "sfx/select.wav", ant: "sfx/ant.wav", ladybug: "sfx/ladybug.wav", bee: "sfx/bee.wav", snail: "sfx/snail.wav", leaf_win: "sfx/leaf_win.wav", leaf_done: "sfx/leaf_done.wav", pilot: "sfx/pilot.wav", menu_open: "sfx/menu_open.wav", menu_tick: "sfx/menu_tick.wav", cover: "sfx/cover.wav", warp: "sfx/warp.wav", warp_out: "sfx/warp_out.wav", night: "sfx/night.wav", dawn: "sfx/dawn.wav", fairy: "sfx/fairy.wav"};
 // ---------- sounds (the app's own) ----------
 let AC = null; const BUF = {};
 function sfxInit() { if (/[?&]mute=1/.test(location.search)) return; try { const A = window.AudioContext || window.webkitAudioContext; // big buffers: no crackles when drawing keeps the CPU busy
@@ -742,7 +742,7 @@ let FLIGHT = null, CCTX = null, GLOW = null; // GLOW: today's flight butterfly i
   .forEach(n => { const im = new Image(); im.onload = () => SPR[n] = im; im.src = "img/" + n + ".webp"; });
 /** The obstacle picture for the season of this leg (snowman in winter, pumpkin in autumn…), else the spring one. */
 function flSpr(k, ss) { return SPR["fl_" + k + "_" + ss] || SPR["fl_" + (k === "special" ? "grass" : k)]; }
-const FLBG = {}; function flBg() { if (FLIGHT && FLIGHT.night) return FLIGHT.night.bg; const n = "fl_bg_" + (FLIGHT ? FLIGHT.season : SEASON); if (!FLBG[n]) { FLBG[n] = new Image(); FLBG[n].src = "img/" + n + ".webp"; } const im = FLBG[n]; return im.complete && im.naturalWidth ? im : null; }
+const FLBG = {}; function flBg() { if (FLIGHT && FLIGHT.night) return SPR.fl_bg_night; const n = "fl_bg_" + (FLIGHT ? FLIGHT.season : SEASON); if (!FLBG[n]) { FLBG[n] = new Image(); FLBG[n].src = "img/" + n + ".webp"; } const im = FLBG[n]; return im.complete && im.naturalWidth ? im : null; }
 function toPhone(m) { try { window.BruchinoPc && window.BruchinoPc.post(JSON.stringify(m)); } catch (e) {} try { CCTX && CCTX.getSenders().forEach(s => CCTX.sendCustomMessage(NS, s.id, m)); } catch (e) {} }
 // obstacle kinds: sprite, half width, bottom and top (world units; the butterfly flies between .1 and 1): low ones can be
 // jumped over, the branch hangs high (pass under it), the web is tall (go round it)
@@ -770,28 +770,35 @@ function flCourse(seed, leg) {
     z += tunnel ? 4.8 : last ? 4.2 + r() : 11 - p * 6.5 + r() * 2; }
   return { obs, L };
 }
-// ---- an animal per season at the side of the course, over the still painting and over the running landscape alike (Chris's pictures, cut by cast/scorre/chars.py: resting, stretched in mid-jump, gathered; 1/2, 1/4 and 1/8 beside each).
+// ---- an animal per season (only one is met in a race, see the secret), over the still painting and over the running landscape alike (Chris's pictures, cut by cast/scorre/chars.py: resting, stretched in mid-jump, gathered; 1/2, 1/4 and 1/8 beside each).
 // w, h = sizes of the three; tall = height at rest in units; hops = jumps per unit run; up = how high (low: a high jump looks like a step onto the flowers further away); by = the clump it hides behind over the running landscape [picture, height]. It never hits anybody.
 const FL_WHO = { winter: { n: "hare", by: ["bells", .34], w: [247, 352, 258], h: [365, 241, 248], tall: 1, hops: .42, up: .09 }, spring: { n: "hedgehog", by: ["flora0", .4], w: [314, 332, 316], h: [284, 262, 263], tall: .66, hops: .6, up: .04 },
   summer: { n: "fox", by: ["poppies", .42], w: [329, 371, 352], h: [345, 280, 264], tall: 1, hops: .42, up: .09 }, autumn: { n: "squirrel", by: ["mums", .36], w: [272, 354, 355], h: [283, 250, 238], tall: .82, hops: .5, up: .08 } };
 Object.values(FL_WHO).forEach(A => { A.im = []; [0, 1, 2].forEach(k => { const im = new Image(); im.onload = () => A.im[k] = im; im.src = "img/fl_c_" + A.n + k + ".webp?v=1"; }); });
 /** The same number for the same place and thing: scenery needs no list and starts again together with the course. */
 const rlRnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
-/** Three in a season, left and right in turn. It rests on its spot of ground behind a clump of flowers; when we come near it hops out towards the path, always level with the clump, never forward with us: it can be brushed against (palCheck). Nearest first. */
-function palX(F, q) { return q.sd * (F.rolled ? 3 - .95 * ease(q.run / 7) : 3.8 - 1.05 * ease(q.run / 7)); }
-function flPals(F) { const sd = rlRnd(F.seed % 997 + F.leg, 50) < .5 ? -1 : 1; return [.12, .36, .6].map((at, n) => { const z = F.L * (at + rlRnd(F.seed % 997 + F.leg, 60 + n) * .08) - F.dist; return { n, sd: n % 2 ? -sd : sd, z, run: Math.max(0, 10 - z) }; }).filter(q => q.z > .5 && q.z < 36); }
+/** Where along its season the golden animal is: far from the portal of the honey tunnel (same first number as flGate). */
+const palAt = F => F.leg !== goldLeg(F.seed) || DEMO && !ROLL ? 0 : ROLL ? .7 : (rng(F.seed * 4 + F.leg + 977)() < .5 ? .3 : .56) + rlRnd(F.seed % 997, 60) * .1;
+/** It waits behind a clump of flowers at the side; when we come near it dashes across, stops for a moment in the middle to look, and off again to the other side: always level with the clump, never forward with us. run = 0..1 until it is beside us. */
+function flPals(F) { const at = palAt(F), z = F.L * at - F.dist; return !at || F.pal || z < .5 || z > 36 ? [] : [{ sd: rlRnd(F.seed % 997, 50) < .5 ? -1 : 1, z, run: Math.max(0, Math.min(1.1, (14 - z) / (14 - FL_BZ))) }]; }
+const palStill = q => q.run < .12 || q.run > .5 && q.run < .66;
+function palX(F, q) { const k = F.rolled ? RL_SIDE : 1, a = F.rolled ? 3 : 3.8, u = q.run; return q.sd * (a + (.35 * k - a) * ease((u - .12) / .38) - 2.65 * k * ease((u - .66) / .36)); }
+/** The golden halo: whoever wears it matters. */
+function palHalo(x, y, r, fade, t) { g.save(); g.globalAlpha = fade; const q = g.createRadialGradient(x, y, r * .15, x, y, r * 1.25); q.addColorStop(0, "rgba(255,240,170,.95)"); q.addColorStop(.45, "rgba(255,205,70,.6)"); q.addColorStop(1, "rgba(255,190,40,0)"); g.fillStyle = q; g.fillRect(x - r * 1.3, y - r * 1.3, r * 2.6, r * 2.6);
+  g.strokeStyle = "#FFE27A"; g.lineWidth = Math.max(1.5, r * .05); g.globalAlpha = fade * (.6 + .3 * Math.sin(t * 6)); g.beginPath(); g.arc(x, y, r * (.92 + .04 * Math.sin(t * 6)), 0, TAU); g.stroke();
+  g.globalAlpha = fade; g.fillStyle = "#FFFBE0"; for (let j = 0; j < 9; j++) { const a = t * 1.4 + j * TAU / 9, tw = .5 + .5 * Math.sin(t * 8 + j * 2.1), d = r * (.92 + .16 * Math.sin(t * 3 + j)), s = r * .1 * tw, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; g.beginPath(); g.moveTo(px, py - s); g.quadraticCurveTo(px, py, px + s, py); g.quadraticCurveTo(px, py, px, py + s); g.quadraticCurveTo(px, py, px - s, py); g.quadraticCurveTo(px, py, px, py - s); g.fill(); } g.restore(); }
 /** Draws those further away than z that are still to be drawn (F.pals, nearest first), so that things nearer to us cover them. */
-function flPalsTo(F, t, proj, z) { while (F.pals.length && F.pals[F.pals.length - 1].z >= z) { const q0 = F.pals.pop(), { sd, run, z: zz } = q0, A = FL_WHO[F.season], hop = run * A.hops % 1, up = run ? Math.sin(hop * Math.PI) : 0, k = !run ? 0 : up > .4 ? 1 : 2, im = A.im[k];
+function flPalsTo(F, t, proj, z) { while (F.pals.length && F.pals[F.pals.length - 1].z >= z) { const q0 = F.pals.pop(), { sd, z: zz } = q0, still = palStill(q0), run = !still, A = FL_WHO[F.season], hop = q0.run * 12 * A.hops % 1, up = run ? Math.sin(hop * Math.PI) : 0, k = !run ? 0 : up > .4 ? 1 : 2, im = A.im[k];
   if (!im) continue; const fade = F.rolled ? rlFade(zz) : Math.max(0, Math.min(1, (FL_FAR - zz) / 2.5)), x0 = sd * (F.rolled ? 3 : 3.8), x = palX(F, q0), p = proj(x, 0, zz);
-  const hh = A.tall * A.h[k] / A.h[0] * H * 1.1 * p.k, w = hh * A.w[k] / A.h[k], r = A.tall * .45 * W * .4 * p.k, lv = Math.max(0, Math.min(3, Math.floor(Math.log2(A.h[k] / hh)))); if (!fade) continue;
-  if (p.x + w > -W * .15 && p.x - w < W * 1.15) { let lx = 0; for (let j = 0; j < lv; j++) lx += (A.w[k] >> j) + 4; g.save(); g.globalAlpha = fade * (.24 - up * .12); g.fillStyle = "#33415C"; g.beginPath(); g.ellipse(p.x, p.y, r, r * .16, 0, 0, TAU); g.fill();
+  const hh = A.tall * .85 * A.h[k] / A.h[0] * H * 1.1 * p.k, w = hh * A.w[k] / A.h[k], r = A.tall * .45 * W * .4 * p.k, lv = Math.max(0, Math.min(3, Math.floor(Math.log2(A.h[k] / hh)))); if (!fade) continue;
+  if (p.x + w > -W * .15 && p.x - w < W * 1.15) { let lx = 0; for (let j = 0; j < lv; j++) lx += (A.w[k] >> j) + 4; g.save(); palHalo(p.x, p.y - A.tall * .42 * H * 1.1 * p.k, A.tall * .64 * H * 1.1 * p.k, fade, t); g.globalAlpha = fade * (.24 - up * .12); g.fillStyle = "#33415C"; g.beginPath(); g.ellipse(p.x, p.y, r, r * .16, 0, 0, TAU); g.fill();
   g.globalAlpha = Math.min(fade, (zz - .5) / .5); g.translate(p.x, p.y + hh * .05 - up * A.up * H * 1.1 * p.k); g.rotate(run ? sd * (.5 - hop) * .3 : Math.sin(t * 2) * .012); if (sd > 0) g.scale(-1, 1); g.drawImage(im, lx, 0, A.w[k] >> lv, A.h[k] >> lv, -w / 2, -hh, w, hh); g.restore(); }
   const c = F.rolled && RLS[F.season].im[A.by[0]]; if (c) { const cw = RLS[F.season].pics[A.by[0]], q = proj(x0, 0, zz - .05), ch = A.by[1] * H * 1.1 * q.k, wd = ch * cw / c.height; g.save(); g.globalAlpha = Math.min(fade, (zz - .5) / .5); g.drawImage(c, 0, 0, cw, c.height, q.x - wd / 2, q.y - ch * .95, wd, ch); g.restore(); } } }
 // ---- the landscape that runs towards us (scorre.js): on the phone, and on the TVs that keep up with it (rollProbe); PC and site keep the still painting. The hidden menu has all eight worlds, the last four (») are the running ones. F.roll = wanted, F.rolled = the pictures of this season are here
 const FL_WORLDS = 8; /** Played on the phone the screen itself tilts: the edges come at about 17 degrees instead of 25, so it stays easy to see. */
 const flFeel = v => Math.max(-1, Math.min(1, v * (PHONE ? 1.5 : 1)));
 let RLJS = false; const flWorld = i => FL_SEASONS[i % 4];
-function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=20"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
+function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=21"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
 if (PHONE) rollLoad();
 // A TV finds out by itself, at every flight: before the 3-2-1 it draws the busiest stretch of the running course and counts the frames, taking scenery away until it is smooth enough; below ROLL_MIN with the least scenery it plays the still painting.
 const ROLL_MIN = 13;
@@ -834,7 +841,7 @@ function rollJudge(F) { if (F.auto && F.rolled && F.secs >= 5) { const fps = F.s
     else { const to = Math.max(rlTop, rlLite - (fps >= 40 && rlLite > 2 ? 2 : fps >= [99, 45, 28, 24, 19][rlLite] ? 1 : 0)); if (to < rlLite) { rlLite = to; rlUp = true; } } }
   F.secs = F.sum = 0; }
 const rollHere = s => typeof rlReady === "function" && rlReady(s);
-function flRow(F) { const c = flCourse(F.seed, F.leg); F.obs = F.rolled ? rlAir(c, F.seed * 4 + F.leg, F.season) : c.obs; F.L = c.L; F.pal = {}; flGate(F); }
+function flRow(F) { const c = flCourse(F.seed, F.leg); F.obs = F.rolled ? rlAir(c, F.seed * 4 + F.leg, F.season) : c.obs; F.L = c.L; F.pal = F.palHeard = false; flGate(F); }
 function rollStart(F, now) { rollLoad(); F.roll = true; F.rolled = false; F.rollT = now; }
 /** The countdown waits for the pictures, with a little bar (15 s at most, 10 on a TV, then this season is the still one); the next season is asked for meanwhile. */
 function rollWait(F, t) { if (typeof rlLoad === "function") rlLoad(F.season); if (rollHere(F.season)) { F.rolled = true; if (F.seasons[F.leg + 1]) rlLoad(F.seasons[F.leg + 1]); if (PHONE_H === 800) PHONE_H = 1080; F.dist = 0; flRow(F); F.cd = -1; F.t0 = t; if (F.auto && !F.looked) { F.looked = true; rollLook(F); } } else if (t - F.rollT < (F.auto ? 10 : 15) && !(typeof RLS !== "undefined" && RLS[F.season].bad)) F.t0 = t; else F.rollT = 0; }
@@ -864,7 +871,6 @@ function flPop(F, text, color, big) { F.pops.push({ t: F.last, text, color: colo
 function flHit(o) { const F = FLIGHT; if (o.hit || F.crash || F.end || F.pause || F.warp) return; o.hit = true;
   if (o.k === "portal") return warpIn(F, o);
   if (o.k === "moon") return nightIn(F);
-  if (o.k === "gate") return secretIn(F);
   if (o.k === "nectar" || o.k === "gold") { const gold = o.k === "gold", n = gold ? 5 : 1; F.combo += n; if (!o.night) F.legNectar += n;
     const m = Math.min(3, 1 + Math.floor(F.combo / 4)), w = F.night && !gold ? 3 : 1; F.nectar += n; F.score += 10 * n * m * w; flCue(gold ? "gold" : "honey", F); play(gold ? "chime" : "toc", gold ? .4 : .3);
     F.sips.push({ t: F.last, gold, m, soft: !!o.night,  pts: 10 * n * m * w, d: Array.from({ length: gold ? 18 : o.night ? 3 : 6 + 3 * m }, () => ({ a: Math.random() * TAU, v: .3 + Math.random() * .5, r: .6 + Math.random() * .6 })) }); // what you see when you sip
@@ -886,7 +892,7 @@ function flHit(o) { const F = FLIGHT; if (o.hit || F.crash || F.end || F.pause |
   F.crash = { t: F.last, bits: bits(30, true) }; }
 function flAfterCrash(F) { F.crash = null;
   if (F.lives <= 0) { F.lost = true; F.end = F.last; return; }
-  rollJudge(F); F.dist = 0; F.nc = 0; F.shield = 0; F.score = F.legScore0; F.legNectar = 0; F.boost = 0; F.gain = null; F.pal = {}; F.obs = F.obs.filter(x => x.k !== "gate"); F.obs.forEach(x => { if (x.k !== "life") x.hit = false; x.broke = 0; }); F.t0 = F.last; F.again = F.last; }
+  rollJudge(F); F.dist = 0; F.nc = 0; F.shield = 0; F.score = F.legScore0; F.legNectar = 0; F.boost = 0; F.gain = null; F.pal = F.palHeard = false; F.obs.forEach(x => { if (x.k !== "life") x.hit = false; x.broke = 0; }); F.t0 = F.last; F.again = F.last; }
 /** End of a leg: the leaf (first time) and on to the next season; after the fourth, the end. */
 function flLegDone(F, t) { F.legsWon++;
   // stars: 1 for the arch, 1 for most of the honey, 1 for no hits; bonus for the lives left
@@ -950,39 +956,43 @@ function flPortal(F, a, t) { const nx = F.seasons[F.leg + 1]; if (!nx) return; c
 function flNextLeg(F, t) { rollJudge(F); F.pause = null; F.leg++; F.season = F.seasons[F.leg]; F.song = F.songs[F.leg]; F.rolled = !!F.roll && rollHere(F.season);  F.rollT = F.roll && !F.rolled ? t : 0; if (F.roll && F.seasons[F.leg + 1] && typeof rlLoad === "function") rlLoad(F.seasons[F.leg + 1]); flRow(F);
   F.dist = 0; F.nc = 0; F.shield = 0; F.t0 = t; flCoverOn(F); if (TV) flFree(F); if (F.rolled && F.auto && F.missed) rollLook(F); }
 /** On a TV what was flown over is given back: the running landscapes and the still paintings, but this season and the next. */
-function flFree(F) { const keep = [F.season, F.seasons[F.leg + 1]]; if (typeof rlKeep === "function") rlKeep(...keep); Object.keys(FLBG).forEach(n => { if (!keep.includes(n.slice(6))) { FLBG[n].src = ""; delete FLBG[n]; } }); }
+function flFree(F) { const keep = [F.season, F.seasons[F.leg + 1]]; if (typeof rlKeep === "function") rlKeep(...keep, F.leg <= nightLeg(F.seed) ? "night" : ""); keep.push("ret_" + F.season); /* "fl_secret_" cut at the same place */ Object.keys(FLBG).forEach(n => { if (!keep.includes(n.slice(6))) { FLBG[n].src = ""; delete FLBG[n]; } }); }
 // ---- the honey tunnel: one portal per season, somewhere awkward. Inside: very fast, nothing to crash into, honey in arcs of nine, one on the left, the next on the right, high and low, so the butterfly must cross the screen each time; drops close by come to it; every 5 drops the multiplier grows, a missed one takes a step back. Then back where we were.
 // Pictures: fl_warp = the tunnel, round with soft edges; fl_portal = the ring (Chris's, cut by cast/scorre/warp.py).
-const WARP_IN = .55, WARP_V = 14, WARP_GAP = 1.6, WARP_GROUPS = 6, WARP_ARC = 9, WARP_N = WARP_GROUPS * WARP_ARC, WARP_RATE = 1.1225, WARP_FAR = 26; // seconds to be swallowed, units/s, units between the drops of a group, groups, drops, the music two semitones up
+const WARP_IN = .55, WARP_V = 14, WARP_GAP = 1.6, WARP_GROUPS = 8, WARP_ARC = 9, WARP_N = WARP_GROUPS * WARP_ARC, WARP_R0 = 1.1225, WARP_R1 = 1.44, WARP_FAR = 26; // seconds to be swallowed, units/s at the start (22 at the end), units between the drops of a group, groups, drops, the speed of the music at the start and at the end
 const WARP_WIN = { en: "PERFECT!", it: "PERFETTO!", es: "¡PERFECTO!", pt: "PERFEITO!", fr: "PARFAIT !", de: "PERFEKT!", ja: "パーフェクト！", ko: "퍼펙트!", id: "SEMPURNA!", tr: "KUSURSUZ!" };
 ["fl_warp", "fl_portal"].forEach(n => { const im = new Image(); im.onload = () => SPR[n] = im; im.src = "img/" + n + ".webp"; });
 /** Puts the portal of this season on the course: the same for everybody today, high or at the side, with room to fly in. */
 function flGate(F) { if (DEMO && !ROLL) return; /* half a minute on the website is too short */ const r = rng(F.seed * 4 + F.leg + 977), k = F.rolled ? RL_SIDE : 1, late = !ROLL && r() < .5, z = F.L * (ROLL ? .13 + r() * .05 : late ? .56 + r() * .09 : .2 + r() * .1), x = (r() < .5 ? -1 : 1) * (1.2 + r() * 1.3) * k, y = .7 + r() * .75;
-  F.obs = F.obs.filter(o => Math.abs(o.z - z) > 1.6 || Math.abs(o.x - x) > (o.k === "mover" ? 9 : .95)); F.obs.push({ k: "portal", x, y, z }); for (const q of [.12, .36, .6].map((at, n) => ({ n, z: F.L * (at + rlRnd(F.seed % 997 + F.leg, 60 + n) * .08), sd: (rlRnd(F.seed % 997 + F.leg, 50) < .5 ? -1 : 1) * (n % 2 ? -1 : 1) }))) F.obs = F.obs.filter(o => Math.abs(o.z - q.z) > 1.8 || o.x * q.sd < 1.1 * k || o.k === "portal");
-  if (!nightHere() || F.leg !== nightLeg(F.seed)) return; const z2 = F.L * (late ? .13 + r() * .07 : .4 + r() * .1), x2 = (r() * 2 - 1) * 2 * k, y2 = .5 + r() * .7; F.obs = F.obs.filter(o => Math.abs(o.z - z2) > 1.6 || Math.abs(o.x - x2) > (o.k === "mover" ? 9 : .95)); F.obs.push({ k: "moon", x: x2, y: y2, z: z2 }); }
+  F.obs = F.obs.filter(o => Math.abs(o.z - z) > 1.6 || Math.abs(o.x - x) > (o.k === "mover" ? 9 : .95)); F.obs.push({ k: "portal", x, y, z }); { const at = palAt(F); if (at) F.obs = F.obs.filter(o => Math.abs(o.z - F.L * at) > 1.5 || o.k === "portal"); } secretBg(F); // nothing in the way where the animal crosses
+  if (!nightHere() || F.leg !== nightLeg(F.seed)) return; if (F.roll && typeof rlLoad === "function") rlLoad("night"); const z2 = F.L * (late ? .13 + r() * .07 : .4 + r() * .1), x2 = (r() * 2 - 1) * 2 * k, y2 = .5 + r() * .7; F.obs = F.obs.filter(o => Math.abs(o.z - z2) > 1.6 || Math.abs(o.x - x2) > (o.k === "mover" ? 9 : .95)); F.obs.push({ k: "moon", x: x2, y: y2, z: z2 }); }
 /** Six arcs of nine drops, the same for everybody today: from one side of the screen to the other, each sweeping on its own way. */
 function warpLine(F) { const r = rng(F.seed * 4 + F.leg + 1733), k = F.rolled ? RL_SIDE : 1, out = []; let z = 15, sd = r() < .5 ? -1 : 1, hi = r() < .5;
-  for (let n = 0; n < WARP_GROUPS; n++) { const x = sd * (n ? 1.75 + r() * .75 : 1.1), side = -sd * (.2 + r() * .9), y = hi ? 1.2 + r() * .25 : .35 + r() * .2, up = (hi ? -1 : 1) * (.1 + r() * .35);
+  for (let n = 0; n < WARP_GROUPS; n++) { const x = sd * (n ? 1.75 + r() * .75 : 1.1), side = -sd * (.2 + r() * .9), y = hi ? 1.2 + r() * .25 : .35 + r() * .2, up = (hi ? -1 : 1) * (.1 + r() * .35), v = WARP_V + 8 * n / WARP_GROUPS;
     for (let i = 0; i < WARP_ARC; i++) { const u = i / (WARP_ARC - 1); out.push({ z, x: (x + side * u * u) * k, y: y + up * Math.sin(u * Math.PI) }); z += WARP_GAP; }
-    z += 9.5; sd = -sd; if (r() < .65) hi = !hi; } // the time to cross
+    z += .68 * v; sd = -sd; if (r() < .65) hi = !hi; } // the time to cross
   return out; }
-function warpIn(F, o) { const t = F.last; F.warp = { t, d: 0, ph: 0, run: 0, m: 1, mt: -9, got: 0, pts: 0, next: 0, line: warpLine(F), fx: [], left: Math.max(0, F.shield - t), at: o }; F.shield = 0; F.boost = 0; F.pops = []; play("warp", .9); warpMusic(F, WARP_RATE); }
-function warpMusic(F, v) { try { F.src && F.src.s.playbackRate.setTargetAtTime(v, AC.currentTime, .12); } catch (e) {} }
-function warpStep(F, t, dt) { const T = F.warp, v = WARP_V * Math.min(1, .3 + (t - T.t) * .7); T.d += v * dt; T.ph += v / WARP_V * dt * 1.15;
+/** Into a tunnel: the honey one, or a hidden one (art = its painting; there the drops are golden and worth twice). */
+function warpIn(F, o, art) { const t = F.last; F.warp = { art, t, d: 0, ph: 0, run: 0, m: 1, mt: -9, got: 0, pts: 0, next: 0, line: warpLine(F), fx: [], left: Math.max(0, F.shield - t), at: o }; F.shield = 0; F.boost = 0; F.pops = []; play("warp", .9); warpMusic(F, true); }
+/** The music runs away with us: faster and higher until the way out. */
+function warpMusic(F, on) { try { const r = F.src && F.src.s.playbackRate, now = AC.currentTime; if (!r) return; r.cancelScheduledValues(now); r.setValueAtTime(r.value, now); if (on) { r.linearRampToValueAtTime(WARP_R0, now + .4); r.linearRampToValueAtTime(WARP_R1, now + 11); } else r.setTargetAtTime(1, now, .12); } catch (e) {} }
+/** The notes climb, then ring at the top. */
+function warpNote(F, n, rate, vol) { const j = n <= 10 ? n - 1 : 10 + (n - 11) % 5; flCue("h" + (j < 10 ? j : j - 5), F, 0, rate * (j < 10 ? 1 : 2), vol); }
+function warpStep(F, t, dt) { const T = F.warp, far = Math.min(1, T.d / T.line[WARP_N - 1].z), v = (WARP_V + 8 * far) * Math.min(1, .3 + (t - T.t) * .7), rate = WARP_R0 + (WARP_R1 - WARP_R0) * Math.min(1, (t - T.t) / 11); T.d += v * dt; T.ph += (v / WARP_V) ** 1.6 * dt * (T.art ? 1.3 : 1.15);
+  if (T.next < WARP_N && T.next % WARP_ARC === 0 && T.run && T.d > (T.gap || 0)) { T.gap = T.d + WARP_GAP * 1.3; T.soft = (T.soft || 0) + 1; warpNote(F, T.run + T.soft, rate, .3); } // from one arc to the next the arpeggio goes on, softly: it never stops
   while (T.next < WARP_N && T.line[T.next].z - T.d <= FL_BZ) { const q = T.line[T.next++];
-    if (Math.abs(q.x - F.px) < .7 * (F.rolled ? RL_SIDE : 1) && Math.abs(q.y - F.alt) < .42) { q.hit = true; T.run++; T.got++; F.nectar++; const m = Math.min(10, 1 + Math.floor(T.run / 5)); if (m !== T.m) { T.m = m; T.mt = t; } T.pts += 3 * m; F.bump = t; T.fx.push(t);
-      const j = T.run <= 10 ? T.run - 1 : 10 + (T.run - 11) % 5; flCue("h" + (j < 10 ? j : j - 5), F, 0, WARP_RATE * (j < 10 ? 1 : 2)); } // the notes climb, then ring at the top
+    if (Math.abs(q.x - F.px) < .7 * (F.rolled ? RL_SIDE : 1) && Math.abs(q.y - F.alt) < .42) { q.hit = true; T.run++; T.got++; F.nectar++; const m = Math.min(10, 1 + Math.floor(T.run / 5)); if (m !== T.m) { T.m = m; T.mt = t; } T.pts += (T.art ? 4 : 2) * m; T.soft = 0; F.bump = t; T.fx.push(t);
+      warpNote(F, T.run, rate, 1); }
     else { const arc = Math.floor((T.next - 1) / WARP_ARC); if (T.arc !== arc) { T.arc = arc; if (T.m > 1) play("toc", .4); T.run = Math.max(0, (T.m - 2) * 5); T.m = Math.max(1, T.m - 1); } } } // one step back for each arc at most
   if (T.next >= WARP_N && T.d > T.line[WARP_N - 1].z + 5) { const all = T.got === WARP_N; F.warp = null; F.gain = { t, pts: T.pts * (all ? 2 : 1), paid: 0, all, n: Math.min(16, T.got) }; F.shield = t + Math.max(2, T.left); F.slow = 1; F.trail = [];
-    play("warp_out", .9); warpMusic(F, 1); if (all) { setTimeout(() => flCue("gold", F), 350); setTimeout(() => play("heart", .7), 900); } } }
+    play("warp_out", .9); warpMusic(F, false); if (all) { setTimeout(() => flCue("gold", F), 350); setTimeout(() => play("heart", .7), 900); } } }
 /** The points of the tunnel run into the score, on the way out. */
 function warpPay(F, t, dt) { const G = F.gain, to = Math.round(G.pts * ease((t - G.t - .5) / 1.3)); F.score += to - G.paid; G.paid = to; if (t - G.t > 2.6) F.gain = null; }
 /** The ring in the meadow: turning honey gold, with the tunnel showing in the middle. */
-function warpGate(p, t, pic) { const r = (W * .4 + H * 1.1) / 2 * p.k * .68, im = SPR.fl_portal; g.save(); g.translate(p.x, p.y); g.scale(1 + .03 * Math.sin(t * 5), 1 + .03 * Math.cos(t * 5));
+function warpGate(p, t) { const r = (W * .4 + H * 1.1) / 2 * p.k * .68, im = SPR.fl_portal; g.save(); g.translate(p.x, p.y); g.scale(1 + .03 * Math.sin(t * 5), 1 + .03 * Math.cos(t * 5));
   const gl = g.createRadialGradient(0, 0, r * .7, 0, 0, r * 1.6); gl.addColorStop(0, "rgba(255,213,79,.7)"); gl.addColorStop(1, "rgba(255,213,79,0)"); g.fillStyle = gl; g.beginPath(); g.arc(0, 0, r * 1.6, 0, TAU); g.fill();
   const inn = g.createRadialGradient(0, 0, 0, 0, 0, r); inn.addColorStop(0, "#FFF8D6"); inn.addColorStop(.25, "#FF9EC4"); inn.addColorStop(.6, "#7B3FC4"); inn.addColorStop(1, "#1C1650"); g.fillStyle = inn; g.beginPath(); g.arc(0, 0, r * .95, 0, TAU); g.fill();
-  if (pic) { const h = r * 2.1, w = h * pic.width / pic.height; g.save(); g.beginPath(); g.arc(0, 0, r * .97, 0, TAU); g.clip(); g.drawImage(pic, -w / 2, -h / 2, w, h); g.restore(); } // a window on the hidden world
-  else if (SPR.fl_warp) { const v = r * (1.4 + .15 * Math.sin(t * 3)); g.save(); g.beginPath(); g.arc(0, 0, r * .97, 0, TAU); g.clip(); g.rotate(-t * .5); g.drawImage(SPR.fl_warp, -v, -v, v * 2, v * 2); g.restore(); }
+  if (SPR.fl_warp) { const v = r * (1.4 + .15 * Math.sin(t * 3)); g.save(); g.beginPath(); g.arc(0, 0, r * .97, 0, TAU); g.clip(); g.rotate(-t * .5); g.drawImage(SPR.fl_warp, -v, -v, v * 2, v * 2); g.restore(); }
   else { g.save(); g.rotate(-t * 1.6); g.lineCap = "round"; g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = r * .04; for (let j = 0; j < 5; j++) { g.rotate(TAU / 5); g.beginPath(); g.arc(r * .3, 0, r * .42, .3, 1.7); g.stroke(); } g.restore(); }
   g.rotate(t * .7); if (im) g.drawImage(im, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
   else { g.strokeStyle = "#B26A00"; g.lineWidth = r * .3; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); g.strokeStyle = "#FFB300"; g.lineWidth = r * .22; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); g.strokeStyle = "#FFE680"; g.lineWidth = r * .07; g.setLineDash([r * .5, r * .28]); g.beginPath(); g.arc(0, 0, r * 1.03, 0, TAU); g.stroke(); g.setLineDash([]); }
@@ -997,14 +1007,17 @@ function warpArt() { if (SPR.fl_warp) return SPR.fl_warp; if (!CACHE_OK) return 
   x.globalCompositeOperation = "destination-in"; const m = x.createRadialGradient(0, 0, h * .7, 0, 0, h * .98); m.addColorStop(0, "#000"); m.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = m; x.fillRect(-h, -h, n, n); return WARPART = c; }
 function warpDraw(F, t, proj, hy) { const T = F.warp, a = t - T.t, cx = W / 2, R = Math.hypot(W / 2, H - hy) * 1.06, art = warpArt(); g.save();
   if (a < WARP_IN) { const p = proj(T.at.x, T.at.y, FL_BZ), k = a / WARP_IN, r = H * .25 + R * 2 * k * k; g.beginPath(); g.arc(p.x, p.y, r, 0, TAU); g.clip(); } // swallowed: the ring grows over the world
-  if (art) { const n = Math.floor(T.ph), f = T.ph - n; for (let k = 0; k < 4; k++) { const hs = R / .7 * Math.pow(2, f - k), u = k - f, bx = Math.sin(t * .8) * W * .012 * u, by = Math.cos(t * .63) * H * .014 * u; // the same picture, each half the size of the one around it, all growing
+  if (T.art && T.art.naturalWidth) { // a painting that opens out of its vanishing point (the middle, 40% down), one copy inside the other
+    const im = T.art, q = 1.75, n = Math.floor(T.ph), f = T.ph - n, fit = Math.max(W / im.width, H / im.height) * 1.5; for (let k = 0; k < 6; k++) { const s = fit * Math.pow(q, f - k), w = im.width * s, h = im.height * s; if (h < H * .04) break; g.globalAlpha = k === 5 ? f : 1; g.drawImage(im, cx - w / 2, hy - h * .4, w, h); }
+    g.globalAlpha = 1; if (T.moon && SPR.fl_secret_moon) { const r = H * .15 * (1 + .25 * Math.min(1, a / 11)), my = hy - r * 1.35, gl = g.createRadialGradient(cx, my, r * .8, cx, my, r * 1.7); gl.addColorStop(0, "rgba(255,214,120,.6)"); gl.addColorStop(1, "rgba(255,190,90,0)"); g.fillStyle = gl; g.fillRect(cx - r * 2, my - r * 2, r * 4, r * 4); g.drawImage(SPR.fl_secret_moon, cx - r * 1.12, my - r * 1.12, r * 2.24, r * 2.24); } }
+  else if (art) { const n = Math.floor(T.ph), f = T.ph - n; for (let k = 0; k < 4; k++) { const hs = R / .7 * Math.pow(2, f - k), u = k - f, bx = Math.sin(t * .8) * W * .012 * u, by = Math.cos(t * .63) * H * .014 * u; // the same picture, each half the size of the one around it, all growing
       g.save(); if (k === 3) g.globalAlpha = f; g.translate(cx + bx, hy + by); g.rotate((n - k) * 2.4 + t * .12); g.drawImage(art, -hs, -hs, hs * 2, hs * 2); g.restore(); } }
   else { const gr = g.createRadialGradient(cx, hy, 0, cx, hy, R); gr.addColorStop(0, "#FFF3C4"); gr.addColorStop(.2, "#F0679E"); gr.addColorStop(.5, "#6A35B8"); gr.addColorStop(1, "#161048"); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
   // light rushing by
-  g.lineCap = "round"; g.strokeStyle = "rgba(255,244,200,.6)"; g.lineWidth = H * .004; g.beginPath(); for (let j = 0; j < 18; j++) { const an = j * 2.399, u = (t * 1.9 + j * .37) % 1, r0 = R * (.12 + u * u * .9), r1 = r0 * (1.1 + u * .2); g.moveTo(cx + Math.cos(an) * r0, hy + Math.sin(an) * r0); g.lineTo(cx + Math.cos(an) * r1, hy + Math.sin(an) * r1); } g.stroke();
+  g.lineCap = "round"; g.strokeStyle = "rgba(255,244,200,.6)"; g.lineWidth = H * .004; g.beginPath(); for (let j = 0; j < 18; j++) { const an = j * 2.399, u = (T.ph * 1.7 + j * .37) % 1, r0 = R * (.12 + u * u * .9), r1 = r0 * (1.1 + u * .2); g.moveTo(cx + Math.cos(an) * r0, hy + Math.sin(an) * r0); g.lineTo(cx + Math.cos(an) * r1, hy + Math.sin(an) * r1); } g.stroke();
   // the honey, far to near; what is about to be taken comes to the butterfly
   const im = SPR.fl_nectar, see = T.line.filter((q, i) => i >= T.next && q.z - T.d < WARP_FAR), side = F.rolled ? RL_SIDE : 1;
-  for (let i = see.length - 1; i >= 0; i--) { const q = see[i], z = q.z - T.d, pull = Math.abs(q.x - F.px) < .78 * side && Math.abs(q.y - F.alt) < .46 ? ease((3.6 - z) / 2.3) : 0, p = proj(q.x + (F.px - q.x) * pull, q.y + (F.alt - q.y) * pull, z), h = H * .3 * p.k; g.globalAlpha = Math.min(1, (WARP_FAR - z) / 5); if (im) g.drawImage(im, p.x - h * im.width / im.height / 2, p.y - h / 2, h * im.width / im.height, h); else { g.fillStyle = "#FFB300"; g.beginPath(); g.arc(p.x, p.y, h * .4, 0, TAU); g.fill(); } }
+  for (let i = see.length - 1; i >= 0; i--) { const q = see[i], z = q.z - T.d, pull = Math.abs(q.x - F.px) < .78 * side && Math.abs(q.y - F.alt) < .46 ? ease((3.6 - z) / 2.3) : 0, p = proj(q.x + (F.px - q.x) * pull, q.y + (F.alt - q.y) * pull, z), h = H * .3 * p.k; g.globalAlpha = Math.min(1, (WARP_FAR - z) / 5); if (T.art && nightLight()) g.drawImage(NIGHTLIGHT, p.x - h * 1.1, p.y - h * 1.1, h * 2.2, h * 2.2); if (im) g.drawImage(im, p.x - h * im.width / im.height / 2, p.y - h / 2, h * im.width / im.height, h); else { g.fillStyle = "#FFB300"; g.beginPath(); g.arc(p.x, p.y, h * .4, 0, TAU); g.fill(); } }
   g.globalAlpha = 1; g.restore(); }
 /** The multiplier and the rings of the drops taken; on the way out the flash, the points and the honey flying into the counter. */
 function warpHud(F, t, bx, by, x1, y1) { const T = F.warp, G = F.gain;
@@ -1020,30 +1033,23 @@ function warpHud(F, t, bx, by, x1, y1) { const T = F.warp, G = F.gain;
 // Whoever bumps into something loses no life, but is thrown back into the day. It is flown by the same code as a season: the course is put aside in F.night and taken back at the end. Without its pictures the marble is not on the course.
 const NIGHT_L = 140, NIGHT_KINDS = ["mushroom", "lantern", "bough", "rock"];
 [["lantern", ["fl_rock", .2, 0, .95]], ["bough", ["fl_branch", .46, .72, .9]]].forEach(([k, value]) => Object.defineProperty(FLK, k, { value })); // not listed among the keys: the courses of the seasons are drawn from those
-["fl_night_ball", "fl_mushroom_night", "fl_lantern_night", "fl_bough_night", "fl_rock_night", "fl_nf0", "fl_nf1", "fl_nf2", "fl_mv_owl_u", "fl_mv_owl_d", "fl_bg_night"].forEach(n => { const im = new Image(); im.onload = () => SPR[n] = im; im.src = "img/" + n + ".webp"; });
+["fl_night_ball", "fl_mushroom_night", "fl_lantern_night", "fl_bough_night", "fl_rock_night", "fl_mv_owl_u", "fl_mv_owl_d", "fl_bg_night"].forEach(n => { const im = new Image(); im.onload = () => SPR[n] = im; im.src = "img/" + n + ".webp"; });
 const nightHere = () => SPR.fl_night_ball && SPR.fl_bg_night, nightLeg = seed => ROLL ? 0 : Math.floor(rng(seed + 71)() * 3);
 function nightCourse(F) { const r = rng(F.seed + 3301), obs = []; let z = 22; const clear = (x, zz) => obs.every(o => o.k === "nectar" || Math.abs(o.z - zz) > 1.6 || Math.abs(o.x - x) > (o.k === "mover" ? o.amp + .8 : .9));
   while (z < NIGHT_L - 12) { const p = z / NIGHT_L; FL_LANES.slice().sort(() => r() - .5).slice(0, 1 + (r() < .3 + p * .7 ? 1 : 0)).forEach(x => { const k = NIGHT_KINDS[Math.floor(r() * 4)]; obs.push({ k, x: x + (r() - .5) * .6, z: z + r(), lift: k === "bough" ? r() * .55 - .1 : 0 }); });
     if (r() < .3) obs.push({ k: "mover", m: "owl", x: (r() - .5) * 3, y: .6 + r() * .7, z: z + 4, amp: 1.2 + r(), f: .7 + r() * .5, ph: r() * 6 }); z += 9 - p * 2 + r() * 2; }
   let x = 0; for (z = 14; z < NIGHT_L - 5; z += 5) { x = Math.max(-2.4, Math.min(2.4, x + (r() - .5) * 3)); const y = .35 + r() * .8; for (let i = 0; i < 3; i++) { const zz = z + i * 1.3; if (clear(x, zz)) obs.push({ k: "nectar", x, y: y + (i === 1 ? .1 : 0), z: zz, night: true }); } } return obs; }
-/** Off to a world apart: the course of the season is put aside. */
-function awayTo(F, obs, L, bg, c) { const t = F.last, k = F.rolled ? RL_SIDE : 1; F.night = { t, bg, obs: F.obs, L: F.L, dist: F.dist, rolled: F.rolled, rollT: F.rollT, left: Math.max(0, F.shield - t) }; F.obs = obs; F.L = L; F.dist = 0; F.rolled = false; F.rollT = 0; F.px /= k; F.shield = 0; F.boost = 0; F.trail = []; F.flash = { t, c }; flPop(F, "\u00D73", "#FFF6D0", true); }
-function nightIn(F) { awayTo(F, nightCourse(F), NIGHT_L, SPR.fl_bg_night, "#1B1F6B"); F.night.dark = true; play("night", .9); }
-/** Glowing flowers running past on both sides of the garden. */
-function nightFlowers(F, proj) { for (let i = Math.floor((F.dist + FL_FAR) / 1.5); i * 1.5 - F.dist > .5; i--) for (const sd of [-1, 1]) { const z = (i + (sd > 0 ? .5 : 0)) * 1.5 - F.dist, im = SPR["fl_nf" + Math.floor(rlRnd(i, 81 + sd) * 3)]; if (z < .5 || z > FL_FAR || !im) continue;
-    const p = proj(sd * (4 + rlRnd(i, 85 + sd) * 2.2), 0, z), h = H * 1.1 * p.k * (.36 + rlRnd(i, 89 + sd) * .2), w = h * im.width / im.height; if (p.x + w < -W * .1 || p.x - w > W * 1.1) continue; g.globalAlpha = Math.min(1, (FL_FAR - z) / 3); g.drawImage(im, p.x - w / 2, p.y - h, w, h); } g.globalAlpha = 1; }
-// ---- the secret: brush against all three animals of a season and a golden portal opens on a hidden world of that season (fl_bg_secret_<season>): only honey, in long sweeps, and golden drops. Written nowhere in the game. Without its picture: a shower of points and the shield.
-function secretBg(F) { const n = "fl_bg_secret_" + F.season; if (!FLBG[n]) { FLBG[n] = new Image(); FLBG[n].src = "img/" + n + ".webp"; } const im = FLBG[n]; return im.complete && im.naturalWidth ? im : null; }
-function secretCourse(F) { const r = rng(F.seed * 4 + F.leg + 5501), obs = []; let z = 13, sd = r() < .5 ? -1 : 1; while (z < 125) { const x = sd * (1 + r() * 1.6), y = .3 + r() * 1, up = (y > .8 ? -1 : 1) * r() * .4; for (let i = 0; i < 7; i++) { const u = i / 6; obs.push({ k: "nectar", x: x - sd * u * .9, y: y + up * Math.sin(u * Math.PI), z, night: true }); z += 1.2; } obs.push({ k: "gold", x: x - sd * 1.2, y, z: z + .6, night: true }); z += 6; sd = -sd; } return obs; }
-function secretIn(F) { awayTo(F, secretCourse(F), 138, secretBg(F), "#FFF1B8"); play("warp", .9); }
-/** Did it brush against an animal? */
-function palCheck(F) { F.pal = F.pal || {}; for (const q of F.pals) { const A = FL_WHO[F.season], x = palX(F, q); if (F.pal[q.n] || Math.abs(q.z - FL_BZ) > .5 || Math.abs(x - F.px) > (F.rolled ? .55 : .7) || F.alt > A.tall * .95 + .15) continue;
-    F.pal[q.n] = F.last; secretBg(F); F.score += 50; play("heart", .9); flCue("ring", F); F.burst = { t: F.last, bits: Array.from({ length: 16 }, (_, i) => ({ a: Math.random() * TAU, v: .2 + Math.random() * .5, r: .01 + Math.random() * .012, c: ["#FF80AB", "#FFD1E1", "#FFF59D"][i % 3], spin: 6 })) }; const all = Object.keys(F.pal).length === 3; flPop(F, all ? "\u2665" : "+50", "#FF9CC2", all); if (!all) continue;
-    if (secretBg(F)) { const k = F.rolled ? RL_SIDE : 1, z = F.dist + 24, gx = -q.sd * .8 * k; F.obs = F.obs.filter(o => Math.abs(o.z - z) > 1.8 || Math.abs(o.x - gx) > (o.k === "mover" ? 9 : 1.1)); F.obs.push({ k: "gate", x: gx, y: .85, z }); setTimeout(() => flCue("gold", F), 300); }
-    else { F.score += 300; F.shield = F.last + 6; flCue("gold", F); flPop(F, "+300", "#FFD54F", true); } } }
-/** The animals met in this season: shown only after the first. */
-function palHud(F) { const n = F.pal ? Object.keys(F.pal).length : 0; if (!n || F.night || F.warp || F.end || F.pause) return; const A = FL_WHO[F.season], im = A.im[0]; if (!im) return; for (let j = 0; j < 3; j++) { const last = Math.max(...Object.values(F.pal)), pop = j === n - 1 ? 1 + .5 * Math.max(0, 1 - (F.last - last) / .4) : 1, h = H * .085 * pop, w = h * A.w[0] / A.h[0]; g.save(); g.globalAlpha = j < n ? 1 : .22; g.drawImage(im, 0, 0, A.w[0], A.h[0], W * .05 + j * H * .1 - w / 2, H * .95 - h, w, h); g.restore(); } }
-function nightOut(F, bump) { const N = F.night, t = F.last; if (!N) return; F.obs = N.obs; F.L = N.L; F.dist = N.dist; F.rolled = N.rolled; F.rollT = N.rollT; if (F.rolled) F.px *= RL_SIDE; F.night = null; F.shield = t + Math.max(2, N.left); F.slow = 1; F.boost = 0; F.trail = []; F.flash = { t, c: "#FFF6D0" }; play("dawn", .8); if (bump) { play("boing", .6); toPhone({ type: "hit" }); } }
+/** The course of the season is put aside. The garden runs towards us where the seasons do (scorre.js), else it is the still painting, quite still: never half and half. */
+function nightIn(F) { const t = F.last, run = F.rolled && rollHere("night"), k = run ? RL_SIDE : 1; F.night = { t, obs: F.obs, L: F.L, dist: F.dist, rolled: F.rolled, rollT: F.rollT, left: Math.max(0, F.shield - t) }; F.obs = nightCourse(F).map(o => (o.x *= k, o.amp && (o.amp *= k), o)); F.L = NIGHT_L; F.dist = 0; if (F.rolled && !run) F.px /= RL_SIDE; F.rolled = run; F.rollT = 0; F.shield = 0; F.boost = 0; F.trail = []; F.flash = { t, c: "#1B1F6B" }; flPop(F, "\u00D73", "#FFF6D0", true); play("night", .9); }
+// ---- the secret: one animal in the whole race, with a golden halo, dashes across the path ahead of us. Whoever manages to brush against it is swept into the hidden tunnel of that season (fl_secret_<season>, cut by cast/scorre/secret.py). Written nowhere in the game.
+const goldLeg = seed => ROLL ? 0 : (nightLeg(seed) + 1 + Math.floor(rng(seed + 193)() * 2)) % 3; // never in the season of the marble
+{ const im = new Image(); im.onload = () => SPR.fl_secret_moon = im; im.src = "img/fl_secret_moon.webp"; }
+function secretBg(F) { const n = "fl_secret_" + F.season; if (!FLBG[n]) { FLBG[n] = new Image(); FLBG[n].src = "img/" + n + ".webp"; } const im = FLBG[n]; return im.complete && im.naturalWidth ? im : null; }
+/** Did it brush against the animal? Low and close. */
+function palCheck(F) { for (const q of F.pals) { if (q.z < 16 && !F.palHeard) { F.palHeard = true; play("fairy", .7); } if (F.pal || Math.abs(q.z - FL_BZ) > .35 || Math.abs(palX(F, q) - F.px) > (F.rolled ? .42 : .55) || F.alt > .62) continue;
+    const art = secretBg(F); F.pal = true; F.score += 100; F.burst = { t: F.last, bits: Array.from({ length: 22 }, (_, i) => ({ a: Math.random() * TAU, v: .2 + Math.random() * .5, r: .01 + Math.random() * .012, c: ["#FFD54F", "#FFF3B0", "#FF9CC2"][i % 3], spin: 6 })) }; play("heart", .9);
+    if (art) { warpIn(F, { x: F.px, y: F.alt }, art); F.warp.moon = F.season === "autumn"; } else { F.shield = F.last + 6; flCue("gold", F); } return; } }
+function nightOut(F, bump) { const N = F.night, t = F.last; if (!N) return; F.obs = N.obs; F.L = N.L; F.dist = N.dist; if (N.rolled && !F.rolled) F.px *= RL_SIDE; F.rolled = N.rolled; F.rollT = N.rollT; F.night = null; F.shield = t + Math.max(2, N.left); F.slow = 1; F.boost = 0; F.trail = []; F.flash = { t, c: "#FFF6D0" }; play("dawn", .8); if (bump) { play("boing", .6); toPhone({ type: "hit" }); } }
 /** The glow of the honey, painted once. */
 let NIGHTLIGHT = null;
 function nightLight() { if (NIGHTLIGHT || !CACHE_OK) return NIGHTLIGHT; const c = document.createElement("canvas"); c.width = c.height = 96; const x = c.getContext("2d", SOFT), q = x.createRadialGradient(48, 48, 0, 48, 48, 48); q.addColorStop(0, "rgba(255,226,110,.95)"); q.addColorStop(.4, "rgba(255,180,40,.4)"); q.addColorStop(1, "rgba(255,170,30,0)"); x.fillStyle = q; x.fillRect(0, 0, 96, 96); return NIGHTLIGHT = c; }
@@ -1263,8 +1269,8 @@ function flRenderCues(season) { const sr = 44100, total = FL_CUES.reduce((t, c) 
   try { flMix(); FL_CUES.forEach(([k]) => { const F = { song: season, combo: k[0] === "h" && k.length === 2 ? +k[1] + 1 : 1 }, kind = k[0] === "h" && k.length === 2 ? "honey" : k[0] === "c" && k.length === 2 ? "count" : k;
     flCueSynth(kind, F, k === "c0" ? 0 : 3, FL_CUE_AT[k][0] + .01); }); } catch (e) {}
   [AC, FLMIX, FLBUS, FLOUT] = save; return ctx.startRendering(); }
-function flCue(kind, F, x, rate) { try { const e = FLBUF[F.song] || FLBUF[F.songs && F.songs[0]]; if (!AC || !e || !e.fx) return; if (AC.state === "suspended") AC.resume();
-  const [off, dur] = FL_CUE_AT[flCueName(kind, F, x)], s = AC.createBufferSource(); s.buffer = e.fx; if (rate) s.playbackRate.value = rate; s.connect(AC.destination); s.start(AC.currentTime + .005, off, dur); } catch (e) {} }
+function flCue(kind, F, x, rate, vol) { try { const e = FLBUF[F.song] || FLBUF[F.songs && F.songs[0]]; if (!AC || !e || !e.fx) return; if (AC.state === "suspended") AC.resume();
+  const [off, dur] = FL_CUE_AT[flCueName(kind, F, x)], s = AC.createBufferSource(); s.buffer = e.fx; if (rate) s.playbackRate.value = rate; let to = AC.destination; if (vol && vol < 1) { to = AC.createGain(); to.gain.value = vol; to.connect(AC.destination); } s.connect(to); s.start(AC.currentTime + .005, off, dur); } catch (e) {} }
 function flCueSynth(kind, F, x, at) { if (!AC || !flMix()) return; try { if (AC.state === "suspended") AC.resume(); if (at == null) at = AC.currentTime + .01;
   const song = flSong(F), r = song.root + 12 - (song.root > 60 ? 12 : 0), minor = song.sc === "min", pent = minor ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9], third = minor ? 3 : 4;
   const pn = j => r + 12 + pent[j % 5] + 12 * Math.floor(j / 5);
@@ -1392,7 +1398,7 @@ function flightDraw(t) {
   // obstacles and nectar, far to near
   const far = F.rolled ? RL_FAR : FL_FAR; // scrolling: obstacles, honey and the arch are born further away and slowly
   const vis = F.obs.filter(o => { const z = o.z - F.dist; return z > .35 && z < far; }).sort((a, b) => b.z - a.z);
-  F.pals = F.night ? [] : flPals(F); if (F.night && F.night.dark) nightFlowers(F, proj); if (go && !F.probe) palCheck(F); for (const o of vis) { if (F.rolled) rlTo(F, t, proj, o.z - F.dist); flPalsTo(F, t, proj, o.z - F.dist); const z = o.z - F.dist, fade = F.rolled ? rlFade(z) : Math.min(1, (FL_FAR - z) / 2.5);
+  F.pals = F.night ? [] : flPals(F); if (go && !F.probe) palCheck(F); for (const o of vis) { if (F.rolled) rlTo(F, t, proj, o.z - F.dist); flPalsTo(F, t, proj, o.z - F.dist); const z = o.z - F.dist, fade = F.rolled ? rlFade(z) : Math.min(1, (FL_FAR - z) / 2.5);
     g.save(); g.globalAlpha = fade * (o.hit && o.k !== "nectar" ? .45 : 1);
     if (o.k === "nectar") { if (!o.hit) { const p = proj(o.x, o.y, z), im = SPR.fl_nectar, h = H * .2 * p.k * (1 + .08 * Math.sin(t * 6)); if (o.night && nightLight()) g.drawImage(NIGHTLIGHT, p.x - h * 1.6, p.y - h * 1.6, h * 3.2, h * 3.2);
       const sh = proj(o.x, 0, z); g.save(); g.globalAlpha *= .18; g.fillStyle = "#000"; g.beginPath(); g.ellipse(sh.x, sh.y, h * .25, h * .07, 0, 0, TAU); g.fill(); g.restore();
@@ -1409,7 +1415,7 @@ function flightDraw(t) {
       else { g.lineWidth = Math.max(2, rx * .14); g.strokeStyle = "#66BB6A"; g.beginPath(); g.ellipse(p.x, p.y, rx, ry, 0, 0, TAU); g.stroke();
       for (let k = 0; k < 12; k++) { const a = k * TAU / 12 + t * .5; g.fillStyle = ["#F48FB1", "#FFF176", "#FFFFFF", "#CE93D8"][k % 4]; g.beginPath(); g.arc(p.x + Math.cos(a) * rx, p.y + Math.sin(a) * ry, rx * .1, 0, TAU); g.fill(); } } } }
     else if (o.k === "moon") { if (!o.hit) nightBall(proj(o.x, o.y, z), t); }
-    else if (o.k === "portal" || o.k === "gate") { if (!o.hit) warpGate(proj(o.x, o.y, z), t, o.k === "gate" && secretBg(F)); }
+    else if (o.k === "portal") { if (!o.hit) warpGate(proj(o.x, o.y, z), t); }
     else if (o.k === "mover") { if (!o.broke) { const mp = flMover(o, t), p = proj(mp.x, mp.y, z), s = H * .22 * p.k; g.save(); g.translate(p.x, p.y);
       // illustrated: bird and bee flap with two frames (wings up / down), the leaf sways, the snowball rolls
       const mi = o.m === "bird" ? SPR[Math.sin(t * 14) > 0 ? "fl_mv_bird_u" : "fl_mv_bird_d"] : o.m === "owl" ? SPR[Math.sin(t * 9) > 0 ? "fl_mv_owl_u" : "fl_mv_owl_d"] : o.m === "bee" ? SPR[Math.sin(t * 25) > 0 ? "fl_mv_bee_u" : "fl_mv_bee_d"] : SPR["fl_mv_" + o.m];
@@ -1436,7 +1442,7 @@ function flightDraw(t) {
     if (z < FL_BZ + .3 && z > FL_BZ - .3 && !o.hit && !F.probe) {
       if (o.k === "nectar" || o.k === "life" || o.k === "gold") { if (Math.abs(o.x - F.px) < .45 && Math.abs(o.y - F.alt) < .22) flHit(o); }
       else if (o.k === "ring") { if (Math.abs(o.x - F.px) < .38 && Math.abs(o.y - F.alt) < .38) flHit(o); }
-      else if (o.k === "portal" || o.k === "moon" || o.k === "gate") { if (Math.abs(o.x - F.px) < .5 && Math.abs(o.y - F.alt) < .42) flHit(o); }
+      else if (o.k === "portal" || o.k === "moon") { if (Math.abs(o.x - F.px) < .5 && Math.abs(o.y - F.alt) < .42) flHit(o); }
       else if (o.k === "mover") { const mp = flMover(o, t); if (Math.abs(mp.x - F.px) < .4 && F.alt > mp.y0 - .1 && F.alt < mp.y1 + .1) flHit(o); }
       else { const K = FLK[o.k]; const up = o.lift || 0; if (Math.abs(o.x - F.px) < K[1] + .1 && F.alt > K[2] + up - .06 && F.alt < K[3] + up + .06) flHit(o); } } }
   if (F.rolled) rlTo(F, t, proj, -.7); flPalsTo(F, t, proj, -9);
@@ -1444,7 +1450,7 @@ function flightDraw(t) {
   const zA = F.L - F.dist; if (zA > .35 && zA < far) { if (F.night) warpGate(proj(0, .8, zA), t); const p = proj(0, 0, zA), im = F.night ? null : SPR.fl_arch; if (F.rolled) g.globalAlpha = rlFade(zA); if (im) { const h = H * 1.1 * 1.5 * p.k, w = h * im.width / im.height; g.drawImage(im, p.x - w / 2, p.y - h, w, h); } }
   g.restore();
   // weather of the season, in front of the world: snow thickening, autumn leaves in the wind, spring drizzle, summer fireflies
-  if (F.rolled) rlAirborne(F, t, proj, cx); if (F.night && F.night.dark) nightFlies(F, t);
+  if (F.rolled) rlAirborne(F, t, proj, cx); if (F.night && !F.rolled) nightFlies(F, t);
   { const p = Math.min(1, F.dist / F.L), n = F.rolled || F.night ? 0 : F.season === "winter" ? 14 + Math.round(p * 12) : F.season === "spring" ? 10 : F.season === "autumn" ? 4 : 14;
     g.save(); const flakes = F.season === "winter"; if (flakes) { g.globalAlpha = .8; g.fillStyle = "#fff"; g.beginPath(); } // all the snowflakes in one shape
     for (let k = 0; k < n; k++) { const fx = ((k * 97.13) % 100) / 100, fy = ((k * 57.7) % 100) / 100;
@@ -1536,7 +1542,7 @@ function flightDraw(t) {
     g.save(); g.globalAlpha = left ? 1 : .25; if (bim) g.drawImage(bim, x, H * .035, bh * bim.width / bim.height, bh); g.restore(); }
   if (bk > 0) { const a = t - (F.boost - 1.6), pop = 1 + Math.max(0, .35 - a) * 1.2; g.save(); g.globalAlpha = bk;
     flText("›››  TURBO  ›››", W / 2, H * .26 + Math.sin(t * 18) * H * .004, H * .075 * pop, "#B9F6CA"); g.restore(); }
-  warpHud(F, t, bx, by, sx0, sy0); palHud(F);
+  warpHud(F, t, bx, by, sx0, sy0);
   // season leg: 1/4…
   if (!DEMO) flText((F.leg + 1) + "/4", W / 2, H * .12, H * .035, "#fff"); // the website demo plays one season only
   if (F.pause) { const a = t - F.pause.t; g.save(); g.globalAlpha = Math.max(0, Math.min(1, a / .4, (3 - a) / .5));

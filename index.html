@@ -909,7 +909,7 @@ function flLegDone(F, t) { F.legsWon++;
   F.stars.push(st); F.score += 100 * st + 50 * F.lives; F.legScore0 = F.score; F.kept = 0; F.legHits = 0; F.legNectar = 0;
   if (F.leg >= 3) { F.end = t; return; }
   // the leaf is the prize for all four seasons: in between only the arch and the stars
-  F.pause = { t, leaf: false, stars: st }; flCue("leg", F); setTimeout(() => play("heart", .6), 900); }
+  F.pause = { t, leaf: false, stars: st }; flPrepare(F.songs[F.leg + 1]); flCue("leg", F); setTimeout(() => play("heart", .6), 900); }
 /** The cover of a season: its still painting with its name, before the 3-2-1; then it fades into the world that is flown. The countdown waits for it. */
 const FL_COVER = 1.9, FL_COVER_OUT = .5, FL_NAMES = { // spring, summer, autumn, winter
   en: ["SPRING", "SUMMER", "AUTUMN", "WINTER"], it: ["PRIMAVERA", "ESTATE", "AUTUNNO", "INVERNO"], es: ["PRIMAVERA", "VERANO", "OTOÑO", "INVIERNO"], pt: ["PRIMAVERA", "VERÃO", "OUTONO", "INVERNO"],
@@ -918,6 +918,11 @@ const FL_COVER = 1.9, FL_COVER_OUT = .5, FL_NAMES = { // spring, summer, autumn,
 const FL_INK = { spring: ["#FFFFFF", "#FF9CC2", "#2E7D32"], summer: ["#FFFDE7", "#FFCA28", "#C2410C"], autumn: ["#FFF3E0", "#FFA040", "#7A2E12"], winter: ["#FFFFFF", "#9ADBFF", "#1B4F91"] }; // top and bottom of the letters, their outline
 try { new FontFace("FredokaCover", "url(cover.woff2)", { weight: "700" }).load().then(f => document.fonts.add(f)).catch(() => {}); } catch (e) {} // only the letters of the names; Japanese and Korean use the font of the device
 function flCoverOn(F) { F.cover = DEMO && !ROLL ? null : { t: 0, from: 0 }; }
+/** A picture is decoded the first time it is drawn, and on a TV that is a jerk in the middle of the flight: what this season will show is drawn beforehand, one picture per frame, as an invisible dot, under the cover and during the 3-2-1. */
+function flWarm(F) { if (!TV) return; if (F.warmLeg !== F.leg) { if (F.roll && !F.rolled && F.rollT) return; F.warmLeg = F.leg; const ss = F.season, S = F.rolled ? Object.values(RLS[ss].im) : [];
+    F.warmQ = [...S, ...["log", "web", "mushroom", "rock", "special"].map(k => flSpr(k, ss)), SPR["fl_ring_" + ss], ...FL_FLY[ss].concat("bird", "bee", ss === "winter" ? "snowball" : "leaf").flatMap(m => [SPR["fl_mv_" + m], SPR["fl_mv_" + m + "_u"], SPR["fl_mv_" + m + "_d"]]),
+      SPR.fl_nectar, SPR.fl_life, SPR.fl_shield, SPR.fl_arch, ...FL_WHO[ss].im, SPR.fl_portal, SPR.fl_warp, F.leg === nightLeg(F.seed) && SPR.fl_night_ball].filter((im, i, a) => im && a.indexOf(im) === i); }
+  const im = F.warmQ && F.warmQ.shift(); if (im) { g.save(); g.globalAlpha = .01; g.drawImage(im, 0, 0, 8, 8, 2, 2, 8, 8); g.restore(); } }
 /** Draws the cover; true while it hides everything (the world is not drawn under it). */
 function flCover(F, t) { const C = F.cover; C.from = C.from || t; const bg = flBg();
   if (!C.t) { if (!bg && t - C.from < 3) { g.fillStyle = LOOK_BG[F.season][1]; g.fillRect(0, 0, W, H); return true; } C.t = t; play("cover", .9); }
@@ -936,7 +941,7 @@ function flCover(F, t) { const C = F.cover; C.from = C.from || t; const bg = flB
     const v = Math.max(0, Math.min(1, out * 1.6 - i * .6 / ls.length)), e = 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2, k = (.1 + .9 * e) * (1 + .5 * v - 1.5 * v * v); if (k <= .02) return; g.save(); g.translate(xx + ws[i] / 2, -(1 - e) * z * .7 + Math.sin(a * 3 + i * .7) * z * .015); g.scale(k, k);
     if (!pass) { g.strokeStyle = g.fillStyle = ink; g.lineWidth = z * .17; g.strokeText(c, -ws[i] / 2, z * .05); g.strokeText(c, -ws[i] / 2, 0); } else { g.fillStyle = fill; g.fillText(c, -ws[i] / 2, 0); }
     g.restore(); }); }
-  g.restore(); return !out; }
+  g.restore(); flWarm(F); return !out; }
 /** The pictures are on their way. */
 function flLoadBar(F) { const k = typeof rlPart === "function" ? rlPart(F.season) : 0, w = W * .24, h = H * .022, x = (W - w) / 2, y = H * .64;
   g.fillStyle = "rgba(40,30,20,.35)"; g.beginPath(); g.roundRect(x - 3, y - 3, w + 6, h + 6, h); g.fill(); g.fillStyle = "#FFD54F"; g.beginPath(); g.roundRect(x, y, Math.max(h, w * k), h, h / 2); g.fill(); }
@@ -1255,20 +1260,21 @@ function flRender(season, bars, p0, p1, dur, sr) { const song = FL_SONG[season],
   try { flMix(); const F = { arpI: 0, roll: 0 }, n = Math.floor((dur ? dur - 1.5 : bars * 16 * s16) / s16);
     for (let i = 0; i < n; i++) flBeat(F, song, P, p0 + (p1 - p0) * i / n, i, .05 + i * s16, s16); } catch (e) {}
   [AC, FLMIX, FLBUS, FLOUT] = save; return ctx.startRendering(); }
-function flLoad(url) { return fetch(url).then(r => r.arrayBuffer()).then(a => new Promise((ok, ko) => AC.decodeAudioData(a, ok, ko))); }
-function flPrepare(season) { if (!season || FLBUF[season] || !AC) return; const e = FLBUF[season] = {};
-  flLoad("music/" + season + ".ogg").then(buf => { [e.ls, e.le] = flLoop(season); e.buf = buf; }, () => { delete FLBUF[season]; });
-  flLoad("music/" + season + "_roll.ogg").then(buf => { e.roll = buf; }, () => {});
-  flLoad("music/" + season + "_fx.ogg").then(buf => { e.fx = buf; }, () => {}); }
+/** Decoding a minute and a half of music keeps a TV busy for seconds: the next season's is only fetched during the flight (wait) and decoded at the end of the season, while the portal is open. Before, it was decoded right after the "Go!" and the flight stuttered. */
+function flLoad(url, wait) { return fetch(url).then(r => r.arrayBuffer()).then(a => (wait || Promise.resolve()).then(() => new Promise((ok, ko) => AC.decodeAudioData(a, ok, ko)))); }
+function flPrepare(season, later) { if (!season || !AC) return; const old = FLBUF[season]; if (old) { if (!later && old.go) { old.go(); old.go = null; } return; } const e = FLBUF[season] = {}, wait = later ? new Promise(ok => e.go = ok) : null;
+  flLoad("music/" + season + ".ogg", wait).then(buf => { [e.ls, e.le] = flLoop(season); e.buf = buf; }, () => { delete FLBUF[season]; });
+  flLoad("music/" + season + "_roll.ogg", wait).then(buf => { e.roll = buf; }, () => {});
+  flLoad("music/" + season + "_fx.ogg", wait).then(buf => { e.fx = buf; }, () => {}); }
 function flSrc(F, buf, loop, at, ls, le) { const s = AC.createBufferSource(), gn = AC.createGain(); s.buffer = buf; gn.gain.setValueAtTime(0, at); gn.gain.linearRampToValueAtTime(.9, at + .06);
   if (loop) { s.loop = true; s.loopStart = ls; s.loopEnd = le; } s.connect(gn); gn.connect(AC.destination); s.start(at); F.src = { s, gn }; }
 function flStopSrc(F, now, fade) { if (!F.src) return; const { s, gn } = F.src; F.src = null; try { gn.gain.cancelScheduledValues(now); gn.gain.setValueAtTime(gn.gain.value, now);
   gn.gain.setTargetAtTime(0, now, fade || .08); s.stop(now + (fade || .08) * 8); } catch (e) {} }
 function flMusic(F, playing) { if (!AC) return; const now = AC.currentTime;
   if (!playing) { flStopSrc(F, now); F.mus = null; return; }
-  const e = FLBUF[F.song]; if (!e) flPrepare(F.song); if (!e || !e.buf) return;
+  const e = FLBUF[F.song]; if (!e || e.go) flPrepare(F.song); if (!e || !e.buf) return;
   if (AC.state === "suspended") AC.resume();
-  const next = F.songs && F.songs[F.leg + 1]; if (next) flPrepare(next);
+  const next = F.songs && F.songs[F.leg + 1]; if (next) flPrepare(next, TV);
   Object.keys(FLBUF).forEach(k => { if (k !== F.song && k !== next) delete FLBUF[k]; }); // keep the memory small
   const p = F.night ? 0 : Math.min(1, F.dist / F.L);
   if (p > .93) { if (F.mus !== "roll") { flStopSrc(F, now, .15); if (e.roll) flSrc(F, e.roll, false, now + .02); F.mus = "roll"; } return; }
@@ -1576,6 +1582,7 @@ function flightDraw(t) {
     flText(F.txt.go || "GO!", W / 2, H * .36, H * (.16 + k * .06), "#FFD54F"); g.restore(); }
   if (F.rolled && ROLL) { // only on the trial page
     g.save(); g.font = `700 ${Math.round(H * .035)}px sans-serif`; g.textAlign = "right"; g.textBaseline = "alphabetic"; g.fillStyle = "#24415F"; g.fillText(FPS + " fps \u00B7 " + WSHOW + " ms \u00B7 " + H + " \u00B7 " + (F.probe ? "prova L" + rlLite : F.rolled ? "L" + rlLite : "fermo"), W * .985, H * .975); g.restore(); } // trial: frames per second, the slowest frame, the lines drawn, how much was taken away (L0 = nothing)
+  if (age < 3 && !F.cover && !F.probe && !F.menu) flWarm(F);
   if (F.menu) flMenuDraw(F, t);
   else if (F.cover) { if (!looking(F)) flCover(F, t); }
   else if (age < 3 && ca < 0 && !F.probe && !(F.auto && F.roll && !F.rolled && F.rollT)) { const n = 3 - Math.floor(age), k = age % 1; g.save(); g.globalAlpha = 1 - k * .6; flText(String(n), W / 2, H * .36, H * (.22 + .1 * (1 - k)), "#fff"); g.restore(); }

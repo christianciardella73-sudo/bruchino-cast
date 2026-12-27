@@ -71,7 +71,7 @@ if (!Path2D.prototype.roundRect) Path2D.prototype.roundRect = function (x, y, w,
 if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = Path2D.prototype.roundRect;
 const ROLL = /[?&]roll=1/.test(location.search); // the trial page (prova-inverno.html): the running landscape with the frames per second written on it
 let WORST = 0, WLAST = 0, WSHOW = 0; // slowest frame of the last second (scrolling trial)
-let FEWER = false; // see resize
+let LINES = 0; // most lines a TV draws during a flight, 0 = its own (see resize)
 let PHONE_H = 800, SLOW = 0; // a phone that cannot keep up gets fewer lines (see frame)
 let W = 1920, H = 1080, DATA = null, T0 = performance.now();
 // Chromecasts can report a 0×0 window at start-up: check the size every frame and fall back to 1080p
@@ -83,8 +83,8 @@ function resize() {
   // a phone's screen is small and dense: draw as if it were a bigger one (up to PHONE_H lines), shown at the window's size
   if (PHONE) { const q = Math.max(1, Math.min(devicePixelRatio || 1, PHONE_H / h)), pw = Math.round(w * q), ph = Math.round(h * q);
     if (pw === W && ph === H) return; W = pw; H = ph; cv.width = W; cv.height = H; cv.style.width = w + "px"; cv.style.height = h + "px"; return; }
-  // the slowest TVs draw the running landscape with fewer lines, stretched by the TV itself (see rlLite)
-  if (FEWER) { const ph = Math.min(h, 400), pw = Math.round(w * ph / h); if (pw === W && ph === H) return; W = pw; H = ph; cv.width = W; cv.height = H; cv.style.width = w + "px"; cv.style.height = h + "px"; return; }
+  // a TV may say it has 1080 lines and then crawl: a flight never draws more than 540 (set before the start, behind the curtain), the slowest TVs 400 (see rlLite); the TV itself stretches them
+  if (LINES && h > LINES) { const ph = LINES, pw = Math.round(w * ph / h); if (pw === W && ph === H) return; W = pw; H = ph; cv.width = W; cv.height = H; cv.style.width = w + "px"; cv.style.height = h + "px"; return; }
   if (w === W && h === H && cv.width === Math.round(w * r)) return;
   W = w; H = h; cv.width = Math.round(W * r); cv.height = Math.round(H * r); g.setTransform(r, 0, 0, r, 0, 0);
   // PC (Play Games WebView): 100vh came out as 0 (canvas drawn but 0 px tall) -> explicit pixel size
@@ -706,7 +706,7 @@ function frame(now) {
     STAT.frames++; WORST = Math.max(WORST, now - WLAST); WLAST = now;
     FPSN++; if (now - FPST > 1000) { FPS = Math.round(FPSN * 1000 / (now - FPST)); FPSN = 0; FPST = now; WSHOW = Math.round(WORST); WORST = 0; if (FLIGHT && FLIGHT.rolled && !FLIGHT.probe && !FLIGHT.pause && !FLIGHT.cover && !FLIGHT.warp && FLIGHT.dist > 12) { const lv = rlLite; rlPace(FPS); if (rlLite !== lv) FLIGHT.secs = FLIGHT.sum = 0; else { FLIGHT.secs++; FLIGHT.sum += FPS; } } /* judged only with the scenery it has now */
       if (PHONE && FLIGHT) { SLOW = FPS > 5 && FPS < (FLIGHT.rolled ? 50 : 40) ? SLOW + 1 : 0; if (SLOW >= 3 && PHONE_H > 400) { PHONE_H = PHONE_H > 800 ? 800 : PHONE_H > 540 ? 540 : 400; SLOW = 0; } } }
-    FEWER = TV && !!FLIGHT && FLIGHT.rolled && rlLite > 3; resize();
+    LINES = !TV || !FLIGHT ? 0 : FLIGHT.rolled && rlLite > 3 ? 400 : 540; resize();
     const t = (now - T0) / 1000;
     // the HTML splash stays at least 1.5 s and until the phone has sent the garden, then a 1.2 s cross-fade
     const fade = GOT ? Math.min(1, Math.max(0, (t - Math.max(1.5, GOT)) / 1.2)) : 0;
@@ -807,7 +807,7 @@ function flPalsTo(F, t, proj, z) { while (F.pals.length && F.pals[F.pals.length 
 const FL_WORLDS = 8; /** Played on the phone the screen itself tilts: the edges come at about 17 degrees instead of 25, so it stays easy to see. */
 const flFeel = v => Math.max(-1, Math.min(1, v * (PHONE ? 1.5 : 1)));
 let RLJS = false; const flWorld = i => FL_SEASONS[i % 4];
-function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=26"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
+function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=27"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
 if (PHONE) rollLoad();
 // A TV finds out by itself, at every flight: before the 3-2-1 it draws the busiest stretch of the running course and counts the frames, taking scenery away until it is smooth enough; below ROLL_MIN with the least scenery it plays the still painting.
 const ROLL_MIN = 13;
@@ -839,7 +839,7 @@ function rollProbe(F, t) { const P = F.probe; F.t0 = t; F.cd = -2; if (F.menu) {
   if (!P.from) { P.from = t + (P.since ? .7 : 1.8); P.n = 0; if (!P.since) P.since = t; return; } if (t < P.from) { P.a = t; return; } if (!P.a) P.a = t; P.n++;
   if (t - P.a < 1.4) return; const fps = P.n / (t - P.a), again = () => { P.from = P.a = 0; };
   if (rlLite === 3 && fps < ROLL_MIN && !P.sure) { P.sure = true; return again(); }
-  if (fps < (rlLite === 3 ? ROLL_MIN : 16) && rlLite < RL_LEAST) { rlLite = rlLite === 3 ? 4 : Math.min(3, rlLite + (fps < 9 ? 2 : 1)); P.down = true; return again(); }
+  if (fps < (rlLite === 3 ? ROLL_MIN : 18) && rlLite < RL_LEAST) { rlLite = rlLite === 3 ? 4 : Math.min(3, rlLite + (fps < 9 ? 2 : 1)); P.down = true; return again(); }
   if (fps < ROLL_MIN && fps >= 10 && !P.again) { P.again = true; return again(); } // so close: one more look before giving up
   if (fps >= 45 && rlLite === 1 && !P.down) rlLite = 0; // plenty of room: everything
   F.probe = null; F.cd = -1; F.dist = 0; if (fps < ROLL_MIN) rollMiss(F); }

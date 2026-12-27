@@ -11,7 +11,7 @@ const RLS = {
   spring: { pre: "p", ver: 2, pics: { sky: 0, "w_cloud0": 0, "w_cloud2": 0, ground: 0, flora0: 300, flora1: 300, grass: 220, puffs: 250 }, hor: 285, base: "#BFD183", top: "#8CC0F5", clouds: [["w_cloud0", .36, .28, .1, 1], ["w_cloud2", .72, .33, .1, -1]] },
   summer: { pre: "s", ver: 2, pics: { sky: 0, cloud0: 0, cloud2: 0, ground: 0, suns: 330, wheat: 260, poppies: 280 }, hor: 326, base: "#DDB860", top: "#A5809E", clouds: [["cloud0", .3, .24, .08, 1], ["cloud2", .74, .3, .09, -1]] },
   autumn: { pre: "a", ver: 3, pics: { sky: 0, cloud0: 0, cloud2: 0, ground: 0, mums: 340, grass: 220, leaf0: 220, leaf1: 220, leaf2: 220 }, hor: 337, base: "#DBA649", top: "#FDB676", clouds: [["cloud0", .4, .3, .1, 1], ["cloud2", .66, .22, .1, -1]] },
-  night: { pre: "n", ver: 1, pics: { sky: 0, ground: 0, flora0: 300, flora1: 300, flora2: 300, shroom: 300, grass: 220 }, hor: 288, base: "#2B7F8E", top: "#0B1650", clouds: [] },
+  night: { pre: "n", ver: 3, pics: { sky: 0, ground: 0, flora0: 300, flora1: 300, flora2: 300, shroom: 300, grass: 220, bush: 340 }, hor: 288, base: "#2B7F8E", top: "#0B1650", clouds: [] },
 };
 ["spring", "summer", "autumn", "night"].forEach(s => Object.assign(RLS[s], { tx: 22, tz: 16, pw: 512, ph: 512, n: 4, half: true, see: 34 }));
 /** Asks for the pictures of a season (only once); rlReady says when they are all here. */
@@ -97,8 +97,9 @@ const RL_ROWS = {
 Object.assign(RL_ROWS, { // beds of glowing flowers on the two sides, higher and thicker outside, a few small ones and grass along the path, a luminous mushroom now and then
   night({ t, i, z, R, put }) { for (let half = 1; half >= 0; half--) for (const s of [-1, 1]) for (let l = 2; l >= 0; l--) { const q = 100 + half * 60 + l * 8 + s * 3; if (R(q) > (rlLite ? .5 : .85) || (rlLite > 1 && l === 2)) continue; put("flora" + Math.floor(R(q + 1) * 3), s * (3.5 + l * 1.45 + R(q + 2) * .8), .36 + l * .07 + R(q + 3) * .2, z + half * .9 + l * .3, R(q + 4) < .5, Math.sin(t * 1.3 + i + l) * .03); }
     for (let k = 0; k < 4; k++) if (R(300 + k) < (rlLite ? .3 : .6)) put("flora" + Math.floor(R(304 + k) * 3), (R(308 + k) < .5 ? -1 : 1) * (1.5 + R(312 + k) * 1.5), .15 + R(316 + k) * .08, z + R(320 + k), R(324 + k) < .5, Math.sin(t * 1.7 + i + k) * .04);
+    if (R(340) < (rlLite ? .3 : .5)) put("bush", (R(341) < .5 ? -1 : 1) * (3.5 + R(342) * 4), .5 + R(343) * .35, z + R(344), R(345) < .5, Math.sin(t * .9 + i) * .012);
     if (R(330) < .22) put("shroom", (R(331) < .5 ? -1 : 1) * (4.2 + R(332) * 3.5), .4 + R(333) * .35, z + R(334), R(335) < .5);
-    for (let k = 0; k < 6; k++) if (R(400 + k) < (rlLite ? .35 : .75)) put("grass", (R(410 + k) < .5 ? -1 : 1) * (1.4 + R(414 + k) * 6), .14 + R(420 + k) * .11, z + R(430 + k), R(440 + k) < .5, Math.sin(t * 1.7 + i + k) * .05); } });
+    for (let k = 0; k < 6; k++) if (R(400 + k) < (rlLite ? .35 : .75)) put("grass", (R(410 + k) < .5 ? -1 : 1) * (1.4 + R(414 + k) * 6), .17 + R(420 + k) * .13, z + R(430 + k), R(440 + k) < .5, Math.sin(t * 1.7 + i + k) * .05); } });
 /** Everything painted further away than z (and not drawn yet), far to near: called between one obstacle and the next. */
 let rlAt = 0; function rlTo(F, t, proj, z) { g.save(); const stop = Math.ceil((F.dist + z) / RL_CELL); for (; rlAt >= stop; rlAt--) { flPalsTo(F, t, proj, rlAt * RL_CELL - F.dist); rlRow(F, t, proj, rlAt); } g.restore(); }
 /** What is in the air, in the world and not on the glass, so it comes towards us and passes by: snow, petals, golden dust, small leaves. And a puff from the ground when the butterfly skims it. */

@@ -948,7 +948,7 @@ function flNextLeg(F, t) { rollJudge(F); F.pause = null; F.leg++; F.season = F.s
 /** On a TV what was flown over is given back: the running landscapes and the still paintings, but this season and the next. */
 function flFree(F) { const keep = [F.season, F.seasons[F.leg + 1]]; if (typeof rlKeep === "function") rlKeep(...keep); Object.keys(FLBG).forEach(n => { if (!keep.includes(n.slice(6))) { FLBG[n].src = ""; delete FLBG[n]; } }); }
 // ---- the honey tunnel: one portal per season, somewhere awkward. Inside: very fast, nothing to crash into, honey in a long line to follow; every 5 drops in a row the multiplier grows up to x10, one missed drop and it is x1 again. Then back where we were.
-// Being tried: only on the trial page and in the worlds chosen from the hidden menu, until its pictures are here (fl_warp = the tunnel, round with soft edges; fl_portal = the ring).
+// Being tried: only on the trial page and in the worlds chosen from the hidden menu. Pictures: fl_warp = the tunnel, round with soft edges; fl_portal = the ring (Chris's, cut by cast/scorre/warp.py).
 const WARP_IN = .55, WARP_V = 15, WARP_GAP = 2.3, WARP_N = 68, WARP_RATE = 1.1225, WARP_FAR = 26; // seconds to be swallowed, units/s, units between drops, drops, the music two semitones up
 const WARP_WIN = { en: "PERFECT!", it: "PERFETTO!", es: "¡PERFECTO!", pt: "PERFEITO!", fr: "PARFAIT !", de: "PERFEKT!", ja: "パーフェクト！", ko: "퍼펙트!", id: "SEMPURNA!", tr: "KUSURSUZ!" };
 ["fl_warp", "fl_portal"].forEach(n => { const im = new Image(); im.onload = () => SPR[n] = im; im.src = "img/" + n + ".webp"; });
@@ -972,10 +972,11 @@ function warpStep(F, t, dt) { const T = F.warp, v = WARP_V * Math.min(1, .3 + (t
 /** The points of the tunnel run into the score, on the way out. */
 function warpPay(F, t, dt) { const G = F.gain, to = Math.round(G.pts * ease((t - G.t - .5) / 1.3)); F.score += to - G.paid; G.paid = to; if (t - G.t > 2.6) F.gain = null; }
 /** The ring in the meadow: turning honey gold, with the tunnel showing in the middle. */
-function warpGate(p, t) { const r = (W * .4 + H * 1.1) / 2 * p.k * .55, im = SPR.fl_portal; g.save(); g.translate(p.x, p.y); g.scale(1 + .03 * Math.sin(t * 5), 1 + .03 * Math.cos(t * 5));
+function warpGate(p, t) { const r = (W * .4 + H * 1.1) / 2 * p.k * .68, im = SPR.fl_portal; g.save(); g.translate(p.x, p.y); g.scale(1 + .03 * Math.sin(t * 5), 1 + .03 * Math.cos(t * 5));
   const gl = g.createRadialGradient(0, 0, r * .7, 0, 0, r * 1.6); gl.addColorStop(0, "rgba(255,213,79,.7)"); gl.addColorStop(1, "rgba(255,213,79,0)"); g.fillStyle = gl; g.beginPath(); g.arc(0, 0, r * 1.6, 0, TAU); g.fill();
   const inn = g.createRadialGradient(0, 0, 0, 0, 0, r); inn.addColorStop(0, "#FFF8D6"); inn.addColorStop(.25, "#FF9EC4"); inn.addColorStop(.6, "#7B3FC4"); inn.addColorStop(1, "#1C1650"); g.fillStyle = inn; g.beginPath(); g.arc(0, 0, r * .95, 0, TAU); g.fill();
-  g.save(); g.rotate(-t * 1.6); g.lineCap = "round"; g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = r * .04; for (let j = 0; j < 5; j++) { g.rotate(TAU / 5); g.beginPath(); g.arc(r * .3, 0, r * .42, .3, 1.7); g.stroke(); } g.restore();
+  if (SPR.fl_warp) { const v = r * (1.4 + .15 * Math.sin(t * 3)); g.save(); g.beginPath(); g.arc(0, 0, r * .97, 0, TAU); g.clip(); g.rotate(-t * .5); g.drawImage(SPR.fl_warp, -v, -v, v * 2, v * 2); g.restore(); }
+  else { g.save(); g.rotate(-t * 1.6); g.lineCap = "round"; g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = r * .04; for (let j = 0; j < 5; j++) { g.rotate(TAU / 5); g.beginPath(); g.arc(r * .3, 0, r * .42, .3, 1.7); g.stroke(); } g.restore(); }
   g.rotate(t * .7); if (im) g.drawImage(im, -r * 1.3, -r * 1.3, r * 2.6, r * 2.6);
   else { g.strokeStyle = "#B26A00"; g.lineWidth = r * .3; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); g.strokeStyle = "#FFB300"; g.lineWidth = r * .22; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); g.strokeStyle = "#FFE680"; g.lineWidth = r * .07; g.setLineDash([r * .5, r * .28]); g.beginPath(); g.arc(0, 0, r * 1.03, 0, TAU); g.stroke(); g.setLineDash([]); }
   for (let j = 0; j < 8; j++) { const tw = .5 + .5 * Math.sin(t * 7 + j * 1.9), a = j * TAU / 8; g.fillStyle = "#FFFDE7"; g.beginPath(); g.arc(Math.cos(a) * r * 1.2, Math.sin(a) * r * 1.2, r * .06 * tw, 0, TAU); g.fill(); }
@@ -995,7 +996,7 @@ function warpDraw(F, t, proj, hy) { const T = F.warp, a = t - T.t, cx = W / 2, R
   // light rushing by
   g.lineCap = "round"; g.strokeStyle = "rgba(255,244,200,.6)"; g.lineWidth = H * .004; g.beginPath(); for (let j = 0; j < 18; j++) { const an = j * 2.399, u = (t * 1.9 + j * .37) % 1, r0 = R * (.12 + u * u * .9), r1 = r0 * (1.1 + u * .2); g.moveTo(cx + Math.cos(an) * r0, hy + Math.sin(an) * r0); g.lineTo(cx + Math.cos(an) * r1, hy + Math.sin(an) * r1); } g.stroke();
   // the line of honey: a thread of light through the drops, then the drops, far to near
-  const im = SPR.fl_nectar, see = T.line.filter((q, i) => i >= T.next && q.z - T.d < WARP_FAR); if (see.length > 1) { for (const [c, lw] of [["rgba(255,193,7,.28)", .02], ["rgba(255,245,190,.6)", .005]]) { g.strokeStyle = c; g.lineWidth = H * lw; g.lineJoin = "round"; g.beginPath(); see.forEach((q, i) => { const p = proj(q.x, q.y, q.z - T.d); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }); g.stroke(); } }
+  const im = SPR.fl_nectar, see = T.line.filter((q, i) => i >= T.next && q.z - T.d < WARP_FAR); if (see.length > 1) { for (const [c, lw] of [["rgba(70,15,120,.6)", .034], ["rgba(255,193,7,.4)", .02], ["rgba(255,245,190,.6)", .005]]) { g.strokeStyle = c; g.lineWidth = H * lw; g.lineJoin = "round"; g.beginPath(); see.forEach((q, i) => { const p = proj(q.x, q.y, q.z - T.d); i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }); g.stroke(); } }
   for (let i = see.length - 1; i >= 0; i--) { const q = see[i], z = q.z - T.d, p = proj(q.x, q.y, z), h = H * .3 * p.k; g.globalAlpha = Math.min(1, (WARP_FAR - z) / 5); if (im) g.drawImage(im, p.x - h * im.width / im.height / 2, p.y - h / 2, h * im.width / im.height, h); else { g.fillStyle = "#FFB300"; g.beginPath(); g.arc(p.x, p.y, h * .4, 0, TAU); g.fill(); } }
   g.globalAlpha = 1; g.restore(); }
 /** The multiplier and the rings of the drops taken; on the way out the flash, the points and the honey flying into the counter. */

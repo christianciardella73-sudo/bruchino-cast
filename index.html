@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // iPhone app only: the page is turned by a quarter, and iOS would keep its own margins (clock, home bar) as black bands above and below
+  if (/[?&]phone=1/.test(location.search) && /iPhone/.test(navigator.userAgent)) document.querySelector("meta[name=viewport]").content += ", viewport-fit=cover";
+</script>
 <title>Bruchino Garden</title>
 <!-- Bruchino on the TV: the user's garden, sent by the phone app over Cast (namespace urn:x-cast:cloud.shazam.bruchino).
      Same rules as the app's Garden.kt: free flight, visits to the decorations, resting, shelters. -->
@@ -56,6 +60,7 @@ if (!/[?&]pc=1/.test(location.search)) document.write('<script src="https://www.
 "use strict";
 const NS = "urn:x-cast:cloud.shazam.bruchino";
 const cv = document.getElementById("c"); // PC (Play Games WebView): a GPU canvas was drawn but never shown (dark screen with music) -> CPU canvas, like the Shield caches
+const IPHONE = /[?&]phone=1/.test(location.search) && /iPhone/.test(navigator.userAgent) && Math.max(screen.width, screen.height) >= 780; // with a notch or an island: it covers the left side of the flight
 const PHONE = /[?&]phone=1/.test(location.search); // the flight inside the phone app (?pc=1&phone=1): no TV, tilt steers
 const TV = !PHONE && (!/[?&]pc=1/.test(location.search) || /[?&]tv=1/.test(location.search)) && !/[?&]demo=1/.test(location.search); // Chromecast or the Android TV app
 let g = cv.getContext("2d", /[?&]pc=1/.test(location.search) && !/[?&]tv=1/.test(location.search) && !PHONE ? { alpha: false, willReadFrequently: true } : { alpha: false });
@@ -1571,7 +1576,8 @@ function flightDraw(t) {
   if (F.burst) { const a = t - F.burst.t; if (a > 1.2) F.burst = null; else for (const p of F.burst.bits) { const d = p.v * a * H * 1.3, x = bx + Math.cos(p.a) * d * 1.4, y = by - H * .05 + Math.sin(p.a) * d + a * a * H * .3;
       g.save(); g.globalAlpha = Math.max(0, 1 - a / 1.2); g.translate(x, y); g.rotate(p.spin * a); g.fillStyle = p.c; g.beginPath(); g.ellipse(0, 0, p.r * H * 1.4, p.r * H * .7, 0, 0, TAU); g.fill(); g.restore(); } }
   // honey sipped: golden flash around the butterfly, drops bursting out, a drop that flies to the counter with its points
-  const im = SPR.fl_nectar, ih = H * .08, sx0 = W * .03 + (im ? ih * im.width / im.height / 2 : ih * .4), sy0 = H * .04 + ih / 2;
+  const pt = IPHONE ? H / Math.max(1, innerHeight) : 0, hl = IPHONE ? 72 * pt : W * .03, hr = IPHONE ? W - 44 * pt : W * .97; // where the counters start and end
+  const im = SPR.fl_nectar, ih = H * .08, sx0 = hl + (im ? ih * im.width / im.height / 2 : ih * .4), sy0 = H * .04 + ih / 2;
   F.sips = F.sips.filter(q => t - q.t < 1.1);
   for (const q of F.sips) { const a = t - q.t, big = q.gold ? 1.8 : 1 + (q.m - 1) * .25; if (q.sx == null) { q.sx = bx; q.sy = by - H * .04; }
     g.save();
@@ -1587,17 +1593,17 @@ function flightDraw(t) {
     else if (q.bumped == null) { q.bumped = 1; F.bump = t; }
     g.restore(); }
   // score: nectar drops (top left) and the way to the arch (top)
-  const bu = t - F.bump < .3 ? 1 + .35 * Math.sin((t - F.bump) / .3 * Math.PI) : 1; if (im) { const w0 = ih * im.width / im.height, w = w0 * bu, h = ih * bu; g.drawImage(im, W * .03 + (w0 - w) / 2, H * .04 + (ih - h) / 2, w, h); }
-  flText(String(F.nectar), W * .03 + ih * .95, H * .04 + ih / 2, H * .06 * bu, "#FFE082", "left");
-  flText(String(Math.floor(F.score)), W * .03, H * .2, H * .045, "#fff", "left");
-  { const m = Math.min(3, 1 + Math.floor(F.combo / 4)); if (m > 1) flText("x" + m, W * .03 + H * .2, H * .2, H * .045, "#FF8A65", "left"); }
+  const bu = t - F.bump < .3 ? 1 + .35 * Math.sin((t - F.bump) / .3 * Math.PI) : 1; if (im) { const w0 = ih * im.width / im.height, w = w0 * bu, h = ih * bu; g.drawImage(im, hl + (w0 - w) / 2, H * .04 + (ih - h) / 2, w, h); }
+  flText(String(F.nectar), hl + ih * .95, H * .04 + ih / 2, H * .06 * bu, "#FFE082", "left");
+  flText(String(Math.floor(F.score)), hl, H * .2, H * .045, "#fff", "left");
+  { const m = Math.min(3, 1 + Math.floor(F.combo / 4)); if (m > 1) flText("x" + m, hl + H * .2, H * .2, H * .045, "#FF8A65", "left"); }
   F.pops = F.pops.filter(q => t - q.t < 1.2); for (const q of F.pops) { const a = t - q.t; g.save(); g.globalAlpha = Math.min(1, (1.2 - a) * 3); flText(q.text, bx, by - H * .12 - a * H * .12, H * (q.big ? .07 : .05) * (1 + Math.max(0, .3 - a)), q.color); g.restore(); }
-  if (!F.night) for (let i = 0; i < 3; i++) { g.fillStyle = i < F.nc ? "#81D4FA" : "rgba(255,255,255,.45)"; g.beginPath(); g.arc(W * .03 + ih * .4 + i * H * .03, H * .04 + ih + H * .02, H * .01, 0, TAU); g.fill(); } // 3 = shield
+  if (!F.night) for (let i = 0; i < 3; i++) { g.fillStyle = i < F.nc ? "#81D4FA" : "rgba(255,255,255,.45)"; g.beginPath(); g.arc(hl + ih * .4 + i * H * .03, H * .04 + ih + H * .02, H * .01, 0, TAU); g.fill(); } // 3 = shield
   const pw = W * .4, px0 = (W - pw) / 2, py = H * .06, pr = F.probe ? 0 : Math.min(1, F.dist / F.L);
   g.fillStyle = "rgba(255,255,255,.45)"; g.beginPath(); g.roundRect(px0, py, pw, H * .022, H * .011); g.fill();
   g.fillStyle = F.night ? "#A99BFF" : "#66BB6A"; g.beginPath(); g.roundRect(px0, py, Math.max(H * .022, pw * pr), H * .022, H * .011); g.fill();
   if (SPR.fl_leaf && F.leaf) { const lh = H * .07, lw = lh * SPR.fl_leaf.width / SPR.fl_leaf.height; g.drawImage(SPR.fl_leaf, px0 + pw + H * .015, py + H * .011 - lh / 2, lw, lh); }
-  for (let i = 0; i < Math.max(3, F.lives); i++) { const left = i < F.lives, bh = H * .05, x = W * .97 - (i + 1) * bh * 1.2; // lives
+  for (let i = 0; i < Math.max(3, F.lives); i++) { const left = i < F.lives, bh = H * .05, x = hr - (i + 1) * bh * 1.2; // lives
     g.save(); g.globalAlpha = left ? 1 : .25; if (fim) g.drawImage(fim, x, H * .035, bh * fim.width / fim.height, bh); g.restore(); }
   if (bk > 0) { const a = t - (F.boost - 1.6), pop = 1 + Math.max(0, .35 - a) * 1.2; g.save(); g.globalAlpha = bk;
     flText("›››  TURBO  ›››", W / 2, H * .26 + Math.sin(t * 18) * H * .004, H * .075 * pop, "#B9F6CA"); g.restore(); }

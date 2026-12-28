@@ -72,7 +72,26 @@ if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prot
 const ROLL = /[?&]roll=1/.test(location.search); // the trial page (prova-inverno.html): the running landscape with the frames per second written on it
 let WORST = 0, WLAST = 0, WSHOW = 0; // slowest frame of the last second (scrolling trial)
 let LINES = 0; // most lines a TV draws during a flight, 0 = its own (see resize)
-let PHONE_H = 800, SLOW = 0, RICH = PHONE; // RICH = light, cloud shadows, plants in front of the lens, puffs: only on a phone, and the first thing to go if it cannot keep up; a phone that cannot keep up gets fewer lines (see frame)
+let PHONE_H = 800, SLOW = 0, RICH = PHONE; // RICH = light, cloud shadows, plants in front of the lens, puffs: only on a phone, and the first thing to go if it cannot keep up; then fewer lines, less scenery, and at last the still painting (see phonePace)
+// How much a phone can draw, one ladder: 0 everything, 1 not RICH, 2-4 fewer lines, 5-6 less scenery too, 7 the still painting, 8 the same with fewer lines. It is remembered, so the next flight starts smooth;
+// every fourth flight it tries one step better (it may have been hot, or saving battery), and goes on climbing as long as it holds.
+const PQ_H = [1080, 1080, 800, 540, 400, 400, 400, 540, 400], PQ_STILL = 7, PQ_MIN = 20; // below PQ_MIN frames a second the flight itself slows down (dt is capped)
+let PQ = { q: 0, n: 0 }, PQ_TRY = false;
+if (PHONE && !ROLL) try { const m = JSON.parse(localStorage.getItem("bruchinoFlightQ") || "{}"); if (m.q >= 0 && m.q < PQ_H.length) PQ = { q: m.q | 0, n: m.n | 0 }; } catch (e) {}
+function phoneKeep() { if (!ROLL) try { localStorage.setItem("bruchinoFlightQ", JSON.stringify(PQ)); } catch (e) {} }
+function phoneSet(q) { PQ.q = q; RICH = q < 1; }
+if (PHONE) phoneSet(PQ.q);
+function phoneStart() { PQ_TRY = false; SLOW = 0; if (PQ.q > 0 && ++PQ.n > 3) { PQ_TRY = true; PQ.n = 0; phoneSet(PQ.q >= PQ_STILL ? PQ_STILL - 1 : PQ.q - 1); } phoneKeep(); }
+/** Once a second, only while really flying (not under the cover, nor while pictures arrive): three slow seconds = a step down, two if it is very slow. */
+function phonePace(F, fps) { if (F.cover || F.pause || F.end || F.crash || F.last - F.t0 < 4 || F.roll && !F.rolled && F.rollT || fps <= 3) { SLOW = 0; return; }
+  F.pn = (F.pn || 0) + 1; F.ps = (F.ps || 0) + fps; const q = PQ.q;
+  SLOW = fps < (F.rolled ? 50 : 40) ? SLOW + 1 : 0;
+  if (SLOW >= 3) { SLOW = 0; const to = F.rolled ? fps < 26 ? Math.min(6, q + 2) : Math.max(q, Math.min(4, q + 1)) : q >= PQ_STILL ? 8 : Math.max(q, Math.min(4, Math.max(3, q + 1)));
+    if (to !== q) { phoneSet(to); PQ.n = 0; PQ_TRY = false; F.pn = F.ps = 0; phoneKeep(); return; } }
+  if (PQ_TRY && F.pn >= 20) { PQ_TRY = false; PQ.n = 3; phoneKeep(); } // it holds: one more step at the next flight
+  if (F.rolled && q === 6 && F.pn >= 8 && F.ps / F.pn < PQ_MIN) { phoneSet(PQ_STILL); PQ.n = 0; PQ_TRY = false; F.tooSlow = true; phoneKeep(); } } // nothing left to take away: the still painting, from the next start
+/** Between seasons or after a crash the course can change world. */
+function phoneJudge(F) { if (F.tooSlow) { F.tooSlow = false; F.pn = F.ps = 0; rollStop(F); } }
 let W = 1920, H = 1080, DATA = null, T0 = performance.now();
 // Chromecasts can report a 0×0 window at start-up: check the size every frame and fall back to 1080p
 function resize() {
@@ -704,8 +723,9 @@ function frame(now) {
   requestAnimationFrame(frame); // keep going even if one frame fails
   try {
     STAT.frames++; WORST = Math.max(WORST, now - WLAST); WLAST = now;
-    FPSN++; if (now - FPST > 1000) { FPS = Math.round(FPSN * 1000 / (now - FPST)); FPSN = 0; FPST = now; WSHOW = Math.round(WORST); WORST = 0; if (FLIGHT && FLIGHT.rolled && !FLIGHT.probe && !FLIGHT.pause && !FLIGHT.cover && !FLIGHT.warp && FLIGHT.dist > 12) { const lv = rlLite; rlPace(FPS); if (rlLite !== lv) FLIGHT.secs = FLIGHT.sum = 0; else { FLIGHT.secs++; FLIGHT.sum += FPS; } } /* judged only with the scenery it has now */
-      if (PHONE && FLIGHT) { SLOW = FPS > 5 && FPS < (FLIGHT.rolled ? 50 : 40) ? SLOW + 1 : 0; if (SLOW >= 3 && RICH && FLIGHT.rolled) { RICH = false; SLOW = 0; } else if (SLOW >= 3 && PHONE_H > 400) { PHONE_H = PHONE_H > 800 ? 800 : PHONE_H > 540 ? 540 : 400; SLOW = 0; } } }
+    FPSN++; if (now - FPST > 1000) { FPS = Math.round(FPSN * 1000 / (now - FPST)); FPSN = 0; FPST = now; WSHOW = Math.round(WORST); WORST = 0; if (!PHONE && FLIGHT && FLIGHT.rolled && !FLIGHT.probe && !FLIGHT.pause && !FLIGHT.cover && !FLIGHT.warp && FLIGHT.dist > 12) { const lv = rlLite; rlPace(FPS); if (rlLite !== lv) FLIGHT.secs = FLIGHT.sum = 0; else { FLIGHT.secs++; FLIGHT.sum += FPS; } } /* judged only with the scenery it has now */
+      if (PHONE && FLIGHT) phonePace(FLIGHT, FPS); }
+    if (PHONE) { const run = FLIGHT && FLIGHT.rolled; PHONE_H = run ? PQ_H[Math.min(PQ.q, 6)] : Math.min(800, PQ_H[PQ.q]); if (typeof rlLite === "number") rlLite = Math.max(0, Math.min(PQ.q, 6) - 4); }
     LINES = !TV || !FLIGHT ? 0 : FLIGHT.rolled && rlLite > 3 ? 400 : 540; resize();
     const t = (now - T0) / 1000;
     // the HTML splash stays at least 1.5 s and until the phone has sent the garden, then a 1.2 s cross-fade
@@ -809,8 +829,8 @@ function flPalsTo(F, t, proj, z) { while (F.pals.length && F.pals[F.pals.length 
 /** Played on the phone the screen itself tilts: the edges come at about 17 degrees instead of 25, so it stays easy to see. */
 const flFeel = v => Math.max(-1, Math.min(1, v * (PHONE ? 1.5 : 1)));
 let RLJS = false;
-function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=28"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
-if (PHONE) rollLoad();
+function rollLoad() { if (RLJS) return; RLJS = true; const c = document.createElement("script"); c.src = "scorre.js?v=29"; c.fetchPriority = "high"; c.onload = () => { if (PHONE || TV) rlLoad(SEASON); }; /* already while the player reads how to steer */ c.onerror = () => { RLJS = false; if (FLIGHT) FLIGHT.rollT = 0; }; document.head.appendChild(c); }
+if (PHONE && PQ.q < PQ_STILL) rollLoad();
 // A TV finds out by itself, at every flight: before the 3-2-1 it draws the busiest stretch of the running course and counts the frames, taking scenery away until it is smooth enough; below ROLL_MIN with the least scenery it plays the still painting.
 const ROLL_MIN = 13;
 /** What it says meanwhile. The phone does not send this text: its language is recognised by its "Go!", else it is the TV's own. */
@@ -855,7 +875,7 @@ const rollHere = s => typeof rlReady === "function" && rlReady(s);
 function flRow(F) { const c = flCourse(F.seed, F.leg); F.obs = F.rolled ? rlAir(c, F.seed * 4 + F.leg, F.season) : c.obs; F.L = c.L; F.palHeard = false; flGate(F); }
 function rollStart(F, now) { rollLoad(); F.roll = true; F.rolled = false; F.rollT = now; }
 /** The countdown waits for the pictures, with a little bar (15 s at most, 10 on a TV, then this season is the still one); the next season is asked for meanwhile. */
-function rollWait(F, t) { if (typeof rlLoad === "function") rlLoad(F.season); if (rollHere(F.season)) { F.rolled = true; if (F.seasons[F.leg + 1]) rlLoad(F.seasons[F.leg + 1]); if (PHONE_H === 800) PHONE_H = 1080; F.dist = 0; flRow(F); F.cd = -1; F.t0 = t; if (F.auto && !F.looked) { F.looked = true; rollLook(F); } } else if (t - F.rollT < (F.auto ? 10 : 15) && !(typeof RLS !== "undefined" && RLS[F.season].bad)) F.t0 = t; else F.rollT = 0; }
+function rollWait(F, t) { if (typeof rlLoad === "function") rlLoad(F.season); if (rollHere(F.season)) { F.rolled = true; if (F.seasons[F.leg + 1]) rlLoad(F.seasons[F.leg + 1]); F.dist = 0; flRow(F); F.cd = -1; F.t0 = t; if (F.auto && !F.looked) { F.looked = true; rollLook(F); } } else if (t - F.rollT < (F.auto ? 10 : 15) && !(typeof RLS !== "undefined" && RLS[F.season].bad)) F.t0 = t; else F.rollT = 0; }
 function flightStart(m, now) {
   const seed = m.seed || 1, first = Math.max(0, FL_SEASONS.indexOf(SEASON));
   const seasons = FL_SEASONS.map((_, i) => FL_SEASONS[(first + i) % 4]); // this season first, then the other three
@@ -863,7 +883,7 @@ function flightStart(m, now) {
   const c = flCourse(seed, 0);
   FLIGHT = { b: m.b, leaf: !!m.leaf, txt: m.txt || {}, seed, seasons, leg: 0, season: seasons[0], legsWon: 0, lives: 3, lifeTaken: false, took: {}, kept: 0, nc: 0, shield: 0, score: 0, legScore0: 0, combo: 0, boost: 0, pops: [], sips: [], bump: 0, trail: [], stars: [], legHits: 0, legNectar: 0, legSeen: 0, music: 0, wind: 0,
     obs: c.obs, L: c.L, dist: 0, px: 0, tx: 0, ty: 0, alt: .6, vy: 0, bank: 0, slow: 0, shake: 0, hits: 0, nectar: 0, t0: now, last: now, end: 0, sent: false, gust: 0, beat: 0, secs: 0, sum: 0 };
-  flGate(FLIGHT); if (PHONE || TV) rollStart(FLIGHT, now); FLIGHT.auto = TV; if (TV) { flBorrow(); flFree(FLIGHT); } if (TV && typeof rlLite === "number") { rlLite = 1; rlSlow = rlFast = rlTop = 0; rlUp = false; }
+  flGate(FLIGHT); if (PHONE) phoneStart(); if (TV || PHONE && PQ.q < PQ_STILL) rollStart(FLIGHT, now); FLIGHT.auto = TV; if (TV) { flBorrow(); flFree(FLIGHT); } if (TV && typeof rlLite === "number") { rlLite = 1; rlSlow = rlFast = rlTop = 0; rlUp = false; }
   flCoverOn(FLIGHT); const songs = flNextSongs(); FL_NEXT_SONGS = null; FLIGHT.songs = songs; FLIGHT.song = songs[0];
   play("chime", .8); flPrepare(songs[0]); // the music of the first season is ready by the end of the countdown
 }
@@ -903,7 +923,7 @@ function flHit(o) { const F = FLIGHT; if (o.hit || F.crash || F.end || F.pause |
   F.crash = { t: F.last, bits: bits(30, true) }; }
 function flAfterCrash(F) { F.crash = null;
   if (F.lives <= 0) { F.lost = true; F.end = F.last; return; }
-  rollJudge(F); F.dist = 0; F.nc = 0; F.shield = 0; F.score = F.legScore0 + F.kept; F.legNectar = 0; F.boost = 0; F.gain = null; F.palHeard = false; F.obs.forEach(x => { if (x.k !== "life" && x.k !== "portal" && x.k !== "moon") x.hit = false; x.broke = 0; }); F.t0 = F.last; F.again = F.last; }
+  rollJudge(F); phoneJudge(F); F.dist = 0; F.nc = 0; F.shield = 0; F.score = F.legScore0 + F.kept; F.legNectar = 0; F.boost = 0; F.gain = null; F.palHeard = false; F.obs.forEach(x => { if (x.k !== "life" && x.k !== "portal" && x.k !== "moon") x.hit = false; x.broke = 0; }); F.t0 = F.last; F.again = F.last; }
 /** End of a leg: the leaf (first time) and on to the next season; after the fourth, the end. */
 function flLegDone(F, t) { F.legsWon++;
   // stars: 1 for the arch, 1 for most of the honey, 1 for no hits; bonus for the lives left
@@ -969,7 +989,7 @@ function flPortal(F, a, t) { const nx = F.seasons[F.leg + 1]; if (!nx) return; c
   for (let i = 0; i < 14; i++) { const an = i * TAU / 14 + t * .8, tw = .5 + .5 * Math.sin(t * 6 + i * 1.7), px = cx + Math.cos(an) * r * 1.08, py = cy + Math.sin(an) * r * 1.08;
     g.fillStyle = i % 2 ? "#FFF59D" : "#FFFFFF"; g.globalAlpha = (1 - ek) * (.4 + .6 * tw); g.beginPath(); g.arc(px, py, H * (.004 + .005 * tw), 0, TAU); g.fill(); }
   g.restore(); }
-function flNextLeg(F, t) { rollJudge(F); F.pause = null; F.leg++; F.season = F.seasons[F.leg]; F.song = F.songs[F.leg]; F.rolled = !!F.roll && rollHere(F.season);  F.rollT = F.roll && !F.rolled ? t : 0; if (F.roll && F.seasons[F.leg + 1] && typeof rlLoad === "function") rlLoad(F.seasons[F.leg + 1]); flRow(F);
+function flNextLeg(F, t) { rollJudge(F); phoneJudge(F); F.pause = null; F.leg++; F.season = F.seasons[F.leg]; F.song = F.songs[F.leg]; F.rolled = !!F.roll && rollHere(F.season);  F.rollT = F.roll && !F.rolled ? t : 0; if (F.roll && F.seasons[F.leg + 1] && typeof rlLoad === "function") rlLoad(F.seasons[F.leg + 1]); flRow(F);
   F.dist = 0; F.nc = 0; F.shield = 0; F.t0 = t; flCoverOn(F); if (TV) flFree(F); if (F.rolled && F.auto && F.missed) rollLook(F); }
 /** On a TV what was flown over is given back: the running landscapes and the still paintings, but this season and the next. */
 const LENT = []; // obstacles, rings and animals of the seasons already flown, asked for again at the next flight

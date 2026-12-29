@@ -886,7 +886,7 @@ function flightStart(m, now) {
   const seasons = FL_SEASONS.map((_, i) => FL_SEASONS[(first + i) % 4]); // this season first, then the other three
   seasons.forEach((ss, i) => FL_SEASONS_OF[seed * 4 + i] = ss);
   const c = flCourse(seed, 0);
-  FLIGHT = { b: m.b, leaf: !!m.leaf, txt: m.txt || {}, seed, seasons, leg: 0, season: seasons[0], legsWon: 0, lives: 3, lifeTaken: false, took: {}, kept: 0, nc: 0, shield: 0, score: 0, legScore0: 0, combo: 0, boost: 0, pops: [], sips: [], bump: 0, trail: [], stars: [], legHits: 0, legNectar: 0, legSeen: 0, music: 0, wind: 0,
+  FLIGHT = { b: m.b, leaf: !!m.leaf, leaves: m.leaves || 1, txt: m.txt || {}, seed, seasons, leg: 0, season: seasons[0], legsWon: 0, lives: 3, lifeTaken: false, took: {}, kept: 0, nc: 0, shield: 0, score: 0, legScore0: 0, combo: 0, boost: 0, pops: [], sips: [], bump: 0, trail: [], stars: [], legHits: 0, legNectar: 0, legSeen: 0, music: 0, wind: 0,
     obs: c.obs, L: c.L, dist: 0, px: 0, tx: 0, ty: 0, alt: .6, vy: 0, bank: 0, slow: 0, shake: 0, hits: 0, nectar: 0, t0: now, last: now, end: 0, sent: false, gust: 0, beat: 0, secs: 0, sum: 0 };
   flGate(FLIGHT); if (PHONE) phoneStart(); if (TV || PHONE && PQ.q < PQ_STILL) rollStart(FLIGHT, now); FLIGHT.auto = TV; if (TV) { flBorrow(); flFree(FLIGHT); } if (TV && typeof rlLite === "number") { rlLite = 1; rlSlow = rlFast = rlTop = 0; rlUp = false; }
   flCoverOn(FLIGHT); const songs = flNextSongs(); FL_NEXT_SONGS = null; FLIGHT.songs = songs; FLIGHT.song = songs[0];
@@ -1636,7 +1636,10 @@ function flightDraw(t) {
     g.save(); g.globalAlpha = Math.min(1, a / .6); g.fillStyle = "rgba(20,30,10,.35)"; g.fillRect(0, 0, W, H);
     const tr = F.lost ? null : F.leaf && F.legsWon >= 4 ? SPR.fl_leaf : SPR.fl_arch; if (tr) { const h = H * .42 * (1 + .04 * Math.sin(t * 3)), w = h * tr.width / tr.height;
       const gl = g.createRadialGradient(W / 2, H * .38, 0, W / 2, H * .38, h * .8); gl.addColorStop(0, "rgba(255,248,200,.8)"); gl.addColorStop(1, "rgba(255,248,200,0)"); g.fillStyle = gl; g.fillRect(0, 0, W, H);
-      g.drawImage(tr, W / 2 - w / 2, H * .38 - h / 2 - (1 - Math.min(1, a / .8)) * H * .2, w, h); }
+      const y = H * .38 - (1 - Math.min(1, a / .8)) * H * .2;
+      // more leaves won (told by the app): side by side
+      const n = tr === SPR.fl_leaf ? F.leaves : 1, k = n > 1 ? .82 : 1;
+      for (let i = 0; i < n; i++) { const o = i - (n - 1) / 2; g.save(); g.translate(W / 2 + o * w * .8, y); g.rotate(o * .3); g.drawImage(tr, -w * k / 2, -h * k / 2, w * k, h * k); g.restore(); } }
     flText(F.lost ? (F.txt.lost || "") : F.leaf ? (F.txt.win || "") : (F.txt.done || ""), W / 2, F.lost ? H * .45 : H * .7, H * (F.lost ? .09 : .065), "#fff");
     if (im) g.drawImage(im, W / 2 - H * .16, H * .78, ih * im.width / im.height, ih);
     flText(String(F.nectar), W / 2 - H * .16 + ih * .95, H * .78 + ih / 2, H * .06, "#FFE082", "left");
